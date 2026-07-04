@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "869766199135",
+    "project_id": "zenya-524c0",
+    "storage_bucket": "zenya-524c0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:869766199135:android:4d47b487abd5cb7afe68ea",
+        "android_client_info": {
+          "package_name": "au.com.seraphcode.zenya"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB62YBoSVEEZMFFBeK8bOG2zuGBEpqviIg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
