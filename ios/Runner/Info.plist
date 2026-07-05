@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Zenya needs camera access to scan your ID and complete face verification.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Zenya needs photo library access to upload profile and verification images.</string>
 </dict>
 </plist>

@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../home/presentation/home_screen.dart';
+import 'screens/login_screen.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -13,6 +14,12 @@ class AuthGate extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const _ZenyaLoadingScreen();
+        }
+
+        final user = snapshot.data;
+
+        if (user == null) {
+          return const LoginScreen();
         }
 
         return const HomeScreen();

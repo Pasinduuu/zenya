@@ -11,8 +11,8 @@ class ZenyaApp extends StatelessWidget {
     return MaterialApp(
       title: 'Zenya',
       debugShowCheckedModeBanner: false,
-      theme: ZenyaTheme.dark,
-      darkTheme: ZenyaTheme.dark,
+      theme: ZenyaTheme.darkTheme,
+      darkTheme: ZenyaTheme.darkTheme,
       themeMode: ThemeMode.dark,
       initialRoute: ZenyaRoutes.root,
       onGenerateRoute: ZenyaRouter.onGenerateRoute,

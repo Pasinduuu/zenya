@@ -1,0 +1,21 @@
+Analyzing zenya...                                              
+
+warning • The value of the field 'card' isn't used • lib/features/chats/presentation/chat_room_screen.dart:33:22 • unused_field
+warning • The value of the field 'border' isn't used • lib/features/chats/presentation/chat_room_screen.dart:34:22 • unused_field
+warning • The value of the field 'muted' isn't used • lib/features/chats/presentation/chat_room_screen.dart:36:22 • unused_field
+  error • The getter 'instance' isn't defined for the type 'InstantChatService' • lib/features/instant_chat/presentation/screens/instant_chat_room_screen.dart:36:39 • undefined_getter
+  error • The getter 'instance' isn't defined for the type 'InstantChatService' • lib/features/instant_chat/presentation/screens/instant_chat_screen.dart:20:39 • undefined_getter
+  error • The named parameter 'ageMax' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_screen.dart:115:54 • missing_required_argument
+  error • The named parameter 'ageMin' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_screen.dart:115:54 • missing_required_argument
+  error • The named parameter 'city' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_screen.dart:115:54 • missing_required_argument
+  error • The named parameter 'country' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_screen.dart:115:54 • missing_required_argument
+  error • The named parameter 'selectedDesires' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_screen.dart:115:54 • missing_required_argument
+  error • The named parameter 'selectedGenders' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_screen.dart:115:54 • missing_required_argument
+  error • The named parameter 'selectedLookingFor' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_screen.dart:115:54 • missing_required_argument
+  error • The named parameter 'chatId' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_users_screen.dart:161:25 • missing_required_argument
+  error • The named parameter 'name' is required, but there's no corresponding argument • lib/features/instant_chat/presentation/screens/instant_chat_users_screen.dart:161:25 • missing_required_argument
+  error • The named parameter 'sessionId' isn't defined • lib/features/instant_chat/presentation/screens/instant_chat_users_screen.dart:162:11 • undefined_named_parameter
+  error • The named parameter 'otherUserName' isn't defined • lib/features/instant_chat/presentation/screens/instant_chat_users_screen.dart:164:11 • undefined_named_parameter
+  error • The named parameter 'otherUserPhoto' isn't defined • lib/features/instant_chat/presentation/screens/instant_chat_users_screen.dart:165:11 • undefined_named_parameter
+
+17 issues found. (ran in 1.8s)
