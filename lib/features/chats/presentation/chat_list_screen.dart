@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/zenya_theme.dart';
+import '../../../shared/ui/zenya_components.dart';
 
 import '../../instant_chat/presentation/screens/instant_chat_room_screen.dart';
 import '../../instant_chat/presentation/screens/instant_chat_screen.dart';
@@ -295,24 +296,34 @@ class _ChatListScreenState extends State<ChatListScreen> {
     return Scaffold(
       backgroundColor: ZenyaColors.background,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
-            _Header(
-              totalUnread: _totalUnread,
-              onStartInstant: _openInstantChat,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+              child: ZenyaHeader(
+                title: 'Chats',
+                subtitle: _totalUnread > 0
+                    ? '$_totalUnread unread message${_totalUnread == 1 ? '' : 's'} waiting for you.'
+                    : 'Your conversations and new connections.',
+                trailing: ZenyaIconButton(
+                  icon: Icons.add_comment_rounded,
+                  onTap: _openInstantChat,
+                ),
+              ),
             ),
-            _StatsRow(
+            const SizedBox(height: 18),
+            _ModernChatTabs(
+              activeTab: _activeTab,
               matches: _matches.length,
               instant: _instantChats.length,
-              unread: _totalUnread,
-            ),
-            _Tabs(
-              activeTab: _activeTab,
               onChanged: (value) {
                 setState(() => _activeTab = value);
               },
             ),
-            _InstantButton(onTap: _openInstantChat),
+            const SizedBox(height: 14),
+            _ModernInstantCard(onTap: _openInstantChat),
+            const SizedBox(height: 6),
             Expanded(
               child: _loading
                   ? const Center(
@@ -321,80 +332,100 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       ),
                     )
                   : _matches.isEmpty && _instantChats.isEmpty
-                  ? _EmptyChats(onExplore: _goDiscover)
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 125),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (visibleMatches.isNotEmpty) ...[
-                            _SectionHeader(
-                              title: 'Matches',
-                              count: visibleMatches.length,
-                            ),
-                            SizedBox(
-                              height: 106,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: visibleMatches.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(width: 14),
-                                itemBuilder: (context, index) {
-                                  final item =
-                                      visibleMatches[index]
-                                          as Map<String, dynamic>;
-
-                                  return _MatchBubble(
-                                    item: item,
-                                    name: _getName(item),
-                                    photo: _getPhoto(item),
-                                    unread: _getUnreadCount(item),
-                                    onTap: () => _openChat(item),
-                                  );
-                                },
+                  ? _ModernEmptyChats(
+                      onExplore: _goDiscover,
+                      onInstant: _openInstantChat,
+                    )
+                  : RefreshIndicator(
+                      color: ZenyaColors.primary,
+                      onRefresh: () async {
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 450),
+                        );
+                      },
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 125),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (visibleMatches.isNotEmpty) ...[
+                              _ModernSectionHeader(
+                                title: 'Recent matches',
+                                count: visibleMatches.length,
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            _SectionHeader(
-                              title: 'Messages',
-                              count: visibleMatches.length,
-                            ),
-                            ...visibleMatches.map((item) {
-                              final chat = item as Map<String, dynamic>;
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                height: 104,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  itemCount: visibleMatches.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(width: 14),
+                                  itemBuilder: (context, index) {
+                                    final item =
+                                        visibleMatches[index]
+                                            as Map<String, dynamic>;
 
-                              return _ChatCard(
-                                item: chat,
-                                name: _getName(chat),
-                                photo: _getPhoto(chat),
-                                unread: _getUnreadCount(chat),
-                                typing: _isTyping(chat),
-                                time: _timeText(chat['lastMessageAt']),
-                                instant: false,
-                                onTap: () => _openChat(chat),
-                              );
-                            }),
-                          ],
-                          if (visibleInstant.isNotEmpty) ...[
-                            _SectionHeader(
-                              title: 'Instant Chats',
-                              count: visibleInstant.length,
-                            ),
-                            ...visibleInstant.map((item) {
-                              final chat = item as Map<String, dynamic>;
+                                    return _ModernMatchBubble(
+                                      item: item,
+                                      name: _getName(item),
+                                      photo: _getPhoto(item),
+                                      unread: _getUnreadCount(item),
+                                      onTap: () => _openChat(item),
+                                    );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              _ModernSectionHeader(
+                                title: 'Messages',
+                                count: visibleMatches.length,
+                              ),
+                              const SizedBox(height: 12),
+                              ...visibleMatches.map((item) {
+                                final chat = item as Map<String, dynamic>;
 
-                              return _ChatCard(
-                                item: chat,
-                                name: _getName(chat),
-                                photo: _getPhoto(chat),
-                                unread: _getUnreadCount(chat),
-                                typing: _isTyping(chat),
-                                time: _timeText(chat['lastMessageAt']),
-                                instant: true,
-                                onTap: () => _openChat(chat, instant: true),
-                              );
-                            }),
+                                return _ModernChatCard(
+                                  item: chat,
+                                  name: _getName(chat),
+                                  photo: _getPhoto(chat),
+                                  unread: _getUnreadCount(chat),
+                                  typing: _isTyping(chat),
+                                  time: _timeText(chat['lastMessageAt']),
+                                  instant: false,
+                                  onTap: () => _openChat(chat),
+                                );
+                              }),
+                            ],
+                            if (visibleInstant.isNotEmpty) ...[
+                              if (visibleMatches.isNotEmpty)
+                                const SizedBox(height: 14),
+                              _ModernSectionHeader(
+                                title: 'Instant chats',
+                                count: visibleInstant.length,
+                              ),
+                              const SizedBox(height: 12),
+                              ...visibleInstant.map((item) {
+                                final chat = item as Map<String, dynamic>;
+
+                                return _ModernChatCard(
+                                  item: chat,
+                                  name: _getName(chat),
+                                  photo: _getPhoto(chat),
+                                  unread: _getUnreadCount(chat),
+                                  typing: _isTyping(chat),
+                                  time: _timeText(chat['lastMessageAt']),
+                                  instant: true,
+                                  onTap: () => _openChat(chat, instant: true),
+                                );
+                              }),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
             ),
@@ -405,175 +436,48 @@ class _ChatListScreenState extends State<ChatListScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.totalUnread, required this.onStartInstant});
-
-  final int totalUnread;
-  final VoidCallback onStartInstant;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
-      child: Row(
-        children: [
-          const SizedBox(width: 38),
-          Expanded(
-            child: Column(
-              children: [
-                const Text(
-                  'Chats',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 25,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  totalUnread > 0
-                      ? '$totalUnread unread message${totalUnread > 1 ? 's' : ''}'
-                      : 'Messages and instant chats',
-                  style: const TextStyle(
-                    color: ZenyaColors.textMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          GestureDetector(
-            onTap: onStartInstant,
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: ZenyaColors.surface,
-                borderRadius: BorderRadius.circular(19),
-                border: Border.all(color: ZenyaColors.border),
-              ),
-              child: const Center(
-                child: Text(
-                  '＋',
-                  style: TextStyle(
-                    color: ZenyaColors.primary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatsRow extends StatelessWidget {
-  const _StatsRow({
+class _ModernChatTabs extends StatelessWidget {
+  const _ModernChatTabs({
+    required this.activeTab,
     required this.matches,
     required this.instant,
-    required this.unread,
+    required this.onChanged,
   });
 
+  final String activeTab;
   final int matches;
   final int instant;
-  final int unread;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      child: Row(
-        children: [
-          _StatCard(number: matches, label: 'Matches'),
-          const SizedBox(width: 10),
-          _StatCard(number: instant, label: 'Instant'),
-          const SizedBox(width: 10),
-          _StatCard(number: unread, label: 'Unread'),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.number, required this.label});
-
-  final int number;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: ZenyaColors.surface,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: ZenyaColors.border),
-        ),
-        child: Column(
-          children: [
-            Text(
-              number.toString(),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 23,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: const TextStyle(
-                color: ZenyaColors.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Tabs extends StatelessWidget {
-  const _Tabs({required this.activeTab, required this.onChanged});
-
-  final String activeTab;
   final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+      margin: const EdgeInsets.symmetric(horizontal: 18),
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
-        borderRadius: BorderRadius.circular(18),
+        color: ZenyaColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(ZenyaRadius.lg),
         border: Border.all(color: ZenyaColors.border),
       ),
       child: Row(
         children: [
-          _TabButton(
+          _ModernTabButton(
             label: 'All',
             value: 'all',
             activeTab: activeTab,
             onChanged: onChanged,
           ),
-          _TabButton(
+          _ModernTabButton(
             label: 'Matches',
             value: 'matches',
+            count: matches,
             activeTab: activeTab,
             onChanged: onChanged,
           ),
-          _TabButton(
+          _ModernTabButton(
             label: 'Instant',
             value: 'instant',
+            count: instant,
             activeTab: activeTab,
             onChanged: onChanged,
           ),
@@ -583,41 +487,79 @@ class _Tabs extends StatelessWidget {
   }
 }
 
-class _TabButton extends StatelessWidget {
-  const _TabButton({
+class _ModernTabButton extends StatelessWidget {
+  const _ModernTabButton({
     required this.label,
     required this.value,
     required this.activeTab,
     required this.onChanged,
+    this.count,
   });
 
   final String label;
   final String value;
   final String activeTab;
+  final int? count;
   final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final active = value == activeTab;
+    final active = activeTab == value;
 
     return Expanded(
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => onChanged(value),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          height: 44,
           decoration: BoxDecoration(
-            color: active ? ZenyaColors.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
+            gradient: active ? ZenyaColors.primaryGradient : null,
+            color: active ? null : Colors.transparent,
+            borderRadius: BorderRadius.circular(ZenyaRadius.md),
+            boxShadow: active ? ZenyaShadows.soft : null,
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              color: active ? Colors.black : ZenyaColors.textMuted,
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-            ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 220),
+                style: TextStyle(
+                  color: active ? Colors.white : ZenyaColors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+                child: Text(label),
+              ),
+              if (count != null && count! > 0) ...[
+                const SizedBox(width: 6),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  constraints: const BoxConstraints(
+                    minWidth: 20,
+                    minHeight: 20,
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? Colors.white.withValues(alpha: 0.22)
+                        : ZenyaColors.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(ZenyaRadius.pill),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    count.toString(),
+                    style: TextStyle(
+                      color: active ? Colors.white : ZenyaColors.primary,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -625,104 +567,125 @@ class _TabButton extends StatelessWidget {
   }
 }
 
-class _InstantButton extends StatelessWidget {
-  const _InstantButton({required this.onTap});
+class _ModernInstantCard extends StatelessWidget {
+  const _ModernInstantCard({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: ZenyaColors.primarySoft,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: ZenyaColors.primary),
-        ),
-        child: Row(
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Start Instant Chat',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: ZenyaColors.primaryGradient,
+            borderRadius: BorderRadius.circular(ZenyaRadius.xl),
+            boxShadow: ZenyaShadows.glow,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.20),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.30),
                   ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Find someone online right now',
-                    style: TextStyle(
-                      color: ZenyaColors.textSecondary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                ),
+                child: const Icon(
+                  Icons.bolt_rounded,
+                  color: Colors.white,
+                  size: 29,
+                ),
+              ),
+              const SizedBox(width: 15),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Start Instant Chat',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.2,
+                      ),
                     ),
-                  ),
-                ],
+                    SizedBox(height: 5),
+                    Text(
+                      'Meet someone online right now.',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Container(
-              width: 42,
-              height: 42,
-              decoration: const BoxDecoration(
-                color: ZenyaColors.primary,
-                shape: BoxShape.circle,
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: ZenyaShadows.soft,
+                ),
+                child: const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: ZenyaColors.primary,
+                ),
               ),
-              alignment: Alignment.center,
-              child: const Text('⚡', style: TextStyle(fontSize: 21)),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.count});
+class _ModernSectionHeader extends StatelessWidget {
+  const _ModernSectionHeader({required this.title, required this.count});
 
   final String title;
   final int count;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
+    return Row(
+      children: [
+        Expanded(child: Text(title, style: ZenyaText.sectionTitle)),
+        Container(
+          constraints: const BoxConstraints(minWidth: 30),
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          decoration: BoxDecoration(
+            color: ZenyaColors.primary.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(ZenyaRadius.pill),
           ),
-          Text(
+          alignment: Alignment.center,
+          child: Text(
             count.toString(),
             style: const TextStyle(
               color: ZenyaColors.primary,
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.w900,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _MatchBubble extends StatelessWidget {
-  const _MatchBubble({
+class _ModernMatchBubble extends StatelessWidget {
+  const _ModernMatchBubble({
     required this.item,
     required this.name,
     required this.photo,
@@ -738,41 +701,60 @@ class _MatchBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isOnline = item['isOnline'] == true || item['online'] == true;
+    final online = item['isOnline'] == true || item['online'] == true;
 
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: 74,
+        width: 76,
         child: Column(
           children: [
             Stack(
               clipBehavior: Clip.none,
               children: [
-                _Avatar(photo: photo, name: name, size: 68, radius: 22),
-                if (isOnline)
-                  Positioned(
+                Container(
+                  width: 70,
+                  height: 70,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    gradient: unread > 0 ? ZenyaColors.primaryGradient : null,
+                    color: unread > 0 ? null : ZenyaColors.surfaceElevated,
+                    borderRadius: BorderRadius.circular(25),
+                    border: unread > 0
+                        ? null
+                        : Border.all(color: ZenyaColors.border),
+                  ),
+                  child: _ModernAvatar(
+                    photo: photo,
+                    name: name,
+                    size: 64,
+                    radius: 21,
+                  ),
+                ),
+                if (online)
+                  const Positioned(
                     right: -1,
                     bottom: -1,
-                    child: _OnlineDot(borderColor: ZenyaColors.background),
+                    child: _ModernOnlineDot(),
                   ),
                 if (unread > 0)
                   Positioned(
-                    right: -4,
-                    top: -4,
-                    child: _UnreadBadge(unread: unread, small: true),
+                    right: -5,
+                    top: -5,
+                    child: _ModernUnreadBadge(unread: unread, small: true),
                   ),
               ],
             ),
             const SizedBox(height: 8),
             Text(
               name,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Colors.white,
+                color: ZenyaColors.text,
                 fontSize: 11,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ],
@@ -782,8 +764,8 @@ class _MatchBubble extends StatelessWidget {
   }
 }
 
-class _ChatCard extends StatelessWidget {
-  const _ChatCard({
+class _ModernChatCard extends StatelessWidget {
+  const _ModernChatCard({
     required this.item,
     required this.name,
     required this.photo,
@@ -805,128 +787,169 @@ class _ChatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isOnline = item['isOnline'] == true || item['online'] == true;
+    final online = item['isOnline'] == true || item['online'] == true;
+
     final lastMessage =
         item['lastMessage']?.toString().trim().isNotEmpty == true
         ? item['lastMessage'].toString()
         : 'Start a conversation';
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 11),
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: ZenyaColors.surface,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: ZenyaColors.border),
-        ),
-        child: Row(
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                _Avatar(photo: photo, name: name, size: 58, radius: 18),
-                if (isOnline)
-                  Positioned(
-                    right: -2,
-                    bottom: -2,
-                    child: _OnlineDot(borderColor: ZenyaColors.surface),
-                  ),
-              ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 11),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(ZenyaRadius.xl),
+          child: Ink(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: ZenyaColors.surface,
+              borderRadius: BorderRadius.circular(ZenyaRadius.xl),
+              border: Border.all(
+                color: unread > 0
+                    ? ZenyaColors.primary.withValues(alpha: 0.24)
+                    : ZenyaColors.border,
+              ),
+              boxShadow: ZenyaShadows.card,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            child: Row(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    _ModernAvatar(
+                      photo: photo,
+                      name: name,
+                      size: 60,
+                      radius: 20,
+                    ),
+                    if (online)
+                      const Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: _ModernOnlineDot(),
+                      ),
+                  ],
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Flexible(
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: ZenyaColors.text,
+                                fontSize: 15,
+                                fontWeight: unread > 0
+                                    ? FontWeight.w900
+                                    : FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (instant) ...[
+                            const SizedBox(width: 7),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: ZenyaColors.primary.withValues(
+                                  alpha: 0.09,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  ZenyaRadius.pill,
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.bolt_rounded,
+                                    color: ZenyaColors.primary,
+                                    size: 12,
+                                  ),
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'Instant',
+                                    style: TextStyle(
+                                      color: ZenyaColors.primary,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
                         child: Text(
-                          name,
+                          typing ? 'Typing...' : lastMessage,
+                          key: ValueKey('$typing-$lastMessage'),
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
+                          style: TextStyle(
+                            color: typing
+                                ? ZenyaColors.primary
+                                : unread > 0
+                                ? ZenyaColors.text
+                                : ZenyaColors.textMuted,
+                            fontSize: 12,
+                            fontWeight: typing || unread > 0
+                                ? FontWeight.w800
+                                : FontWeight.w600,
                           ),
                         ),
                       ),
-                      if (instant) ...[
-                        const SizedBox(width: 7),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: ZenyaColors.primary.withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(color: ZenyaColors.primary),
-                          ),
-                          child: const Text(
-                            'Instant',
-                            style: TextStyle(
-                              color: ZenyaColors.primary,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    typing ? 'Typing...' : lastMessage,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: typing
-                          ? ZenyaColors.primary
-                          : unread > 0
-                          ? Colors.white
-                          : ZenyaColors.textMuted,
-                      fontSize: 12,
-                      fontWeight: unread > 0 || typing
-                          ? FontWeight.w900
-                          : FontWeight.w700,
-                    ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  height: 52,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        time,
+                        style: TextStyle(
+                          color: unread > 0
+                              ? ZenyaColors.primary
+                              : ZenyaColors.textMuted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (unread > 0)
+                        _ModernUnreadBadge(unread: unread)
+                      else
+                        const SizedBox(width: 24, height: 24),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(width: 10),
-            SizedBox(
-              height: 50,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      color: ZenyaColors.textMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  unread > 0
-                      ? _UnreadBadge(unread: unread)
-                      : const SizedBox(width: 24, height: 24),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Avatar extends StatelessWidget {
-  const _Avatar({
+class _ModernAvatar extends StatelessWidget {
+  const _ModernAvatar({
     required this.photo,
     required this.name,
     required this.size,
@@ -957,20 +980,21 @@ class _Avatar extends StatelessWidget {
   }
 
   Widget _placeholder() {
+    final initial = name.trim().isEmpty ? 'Z' : name.trim()[0].toUpperCase();
+
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: ZenyaColors.card,
+        gradient: ZenyaColors.softGradient,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: ZenyaColors.border),
       ),
       alignment: Alignment.center,
       child: Text(
-        name.isEmpty ? 'U' : name[0].toUpperCase(),
-        style: const TextStyle(
+        initial,
+        style: TextStyle(
           color: ZenyaColors.primary,
-          fontSize: 25,
+          fontSize: size * 0.38,
           fontWeight: FontWeight.w900,
         ),
       ),
@@ -978,27 +1002,26 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-class _OnlineDot extends StatelessWidget {
-  const _OnlineDot({required this.borderColor});
-
-  final Color borderColor;
+class _ModernOnlineDot extends StatelessWidget {
+  const _ModernOnlineDot();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 14,
-      height: 14,
+      width: 15,
+      height: 15,
       decoration: BoxDecoration(
         color: ZenyaColors.success,
         shape: BoxShape.circle,
-        border: Border.all(color: borderColor, width: 2),
+        border: Border.all(color: ZenyaColors.surface, width: 3),
+        boxShadow: ZenyaShadows.soft,
       ),
     );
   }
 }
 
-class _UnreadBadge extends StatelessWidget {
-  const _UnreadBadge({required this.unread, this.small = false});
+class _ModernUnreadBadge extends StatelessWidget {
+  const _ModernUnreadBadge({required this.unread, this.small = false});
 
   final int unread;
   final bool small;
@@ -1007,20 +1030,20 @@ class _UnreadBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       constraints: BoxConstraints(
-        minWidth: small ? 20 : 24,
-        minHeight: small ? 20 : 24,
+        minWidth: small ? 21.0 : 25.0,
+        minHeight: small ? 21.0 : 25.0,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: ZenyaColors.primary,
-        borderRadius: BorderRadius.circular(99),
+      decoration: const BoxDecoration(
+        gradient: ZenyaColors.primaryGradient,
+        shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
       child: Text(
-        unread.toString(),
+        unread > 99 ? '99+' : unread.toString(),
         style: TextStyle(
-          color: Colors.black,
-          fontSize: small ? 10 : 12,
+          color: Colors.white,
+          fontSize: small ? 9 : 11,
           fontWeight: FontWeight.w900,
         ),
       ),
@@ -1028,66 +1051,97 @@ class _UnreadBadge extends StatelessWidget {
   }
 }
 
-class _EmptyChats extends StatelessWidget {
-  const _EmptyChats({required this.onExplore});
+class _ModernEmptyChats extends StatelessWidget {
+  const _ModernEmptyChats({required this.onExplore, required this.onInstant});
 
   final VoidCallback onExplore;
+  final VoidCallback onInstant;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(34, 40, 34, 115),
+        padding: const EdgeInsets.fromLTRB(28, 48, 28, 130),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 104,
-              height: 104,
-              decoration: BoxDecoration(
-                color: ZenyaColors.primarySoft,
-                shape: BoxShape.circle,
-                border: Border.all(color: ZenyaColors.primary),
-              ),
+            Stack(
               alignment: Alignment.center,
-              child: const Text('💬', style: TextStyle(fontSize: 42)),
+              children: [
+                Container(
+                  width: 180,
+                  height: 180,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        ZenyaColors.primary.withValues(alpha: 0.16),
+                        ZenyaColors.primary.withValues(alpha: 0.04),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 108,
+                  height: 108,
+                  decoration: BoxDecoration(
+                    color: ZenyaColors.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ZenyaColors.border),
+                    boxShadow: ZenyaShadows.card,
+                  ),
+                  child: const Icon(
+                    Icons.forum_rounded,
+                    color: ZenyaColors.primary,
+                    size: 48,
+                  ),
+                ),
+                const Positioned(
+                  top: 23,
+                  right: 24,
+                  child: Icon(
+                    Icons.auto_awesome_rounded,
+                    color: ZenyaColors.secondary,
+                    size: 19,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
             const Text(
-              'No chats yet',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 25,
-                fontWeight: FontWeight.w900,
-              ),
+              'Your chats start here',
+              textAlign: TextAlign.center,
+              style: ZenyaText.pageTitle,
             ),
             const SizedBox(height: 10),
             const Text(
-              'Match with someone or start Instant Chat to begin a conversation.',
+              'Find a spark, make a match, or jump into an instant conversation.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: ZenyaColors.textMuted,
-                height: 1.5,
-                fontSize: 14,
-              ),
+              style: ZenyaText.muted,
             ),
-            const SizedBox(height: 24),
-            GestureDetector(
-              onTap: onExplore,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
+            const SizedBox(height: 28),
+            ZenyaGradientButton(
+              label: 'Start Instant Chat',
+              icon: Icons.bolt_rounded,
+              onTap: onInstant,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: OutlinedButton.icon(
+                onPressed: onExplore,
+                icon: const Icon(
+                  Icons.auto_awesome_outlined,
                   color: ZenyaColors.primary,
-                  borderRadius: BorderRadius.circular(18),
                 ),
-                child: const Text(
-                  'Go to Discover',
+                label: const Text(
+                  'Explore Discover',
                   style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
+                    color: ZenyaColors.primary,
                     fontWeight: FontWeight.w900,
                   ),
                 ),

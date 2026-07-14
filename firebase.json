@@ -1,1 +1,43 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"zenya-524c0","appId":"1:869766199135:android:4d47b487abd5cb7afe68ea","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"zenya-524c0","appId":"1:869766199135:ios:c29feefbea107df4fe68ea","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"zenya-524c0","configurations":{"android":"1:869766199135:android:4d47b487abd5cb7afe68ea","ios":"1:869766199135:ios:c29feefbea107df4fe68ea"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "zenya-524c0",
+          "appId": "1:869766199135:android:4d47b487abd5cb7afe68ea",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "zenya-524c0",
+          "appId": "1:869766199135:ios:c29feefbea107df4fe68ea",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        },
+        "targets": {
+          "Runner": {
+            "projectId": "zenya-524c0",
+            "appId": "1:869766199135:ios:5e7b084925771e85fe68ea",
+            "uploadDebugSymbols": false,
+            "fileOutput": "ios/Runner/GoogleService-Info.plist"
+          }
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "zenya-524c0",
+          "configurations": {
+            "ios": "1:869766199135:ios:5e7b084925771e85fe68ea"
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

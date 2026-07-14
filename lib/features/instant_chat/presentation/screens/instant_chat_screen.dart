@@ -13,12 +13,6 @@ class InstantChatScreen extends StatefulWidget {
 }
 
 class _InstantChatScreenState extends State<InstantChatScreen> {
-  static const Color background = ZenyaColors.background;
-  static const Color surface = ZenyaColors.surface;
-  static const Color border = ZenyaColors.border;
-  static const Color primary = ZenyaColors.primary;
-  static const Color muted = ZenyaColors.textMuted;
-
   final _service = InstantChatService.instance;
   final _cityController = TextEditingController();
 
@@ -30,6 +24,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
   double _ageMin = 18;
   double _ageMax = 60;
   bool _loading = false;
+  String _chatMode = 'text';
 
   final _genderOptions = const [
     'Male',
@@ -108,6 +103,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
         city: _cityController.text.trim(),
         ageMin: _ageMin.round(),
         ageMax: _ageMax.round(),
+        mode: _chatMode,
       );
 
       if (!mounted) return;
@@ -122,6 +118,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
             city: _cityController.text.trim(),
             ageMin: _ageMin.round(),
             ageMax: _ageMax.round(),
+            mode: _chatMode,
           ),
         ),
       );
@@ -133,30 +130,28 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(backgroundColor: surface, content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
+    );
   }
 
   Widget _sectionTitle(String title, {String? subtitle}) {
     return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 12),
+      padding: const EdgeInsets.only(top: 28, bottom: 13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
+          Text(title, style: ZenyaText.sectionTitle),
           if (subtitle != null) ...[
             const SizedBox(height: 5),
             Text(
               subtitle,
-              style: const TextStyle(color: muted, fontSize: 12, height: 1.4),
+              style: const TextStyle(
+                color: ZenyaColors.textSecondary,
+                fontSize: 13,
+                height: 1.45,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ],
@@ -169,28 +164,45 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
     required List<String> selected,
   }) {
     return Wrap(
-      spacing: 8,
-      runSpacing: 9,
+      spacing: 9,
+      runSpacing: 10,
       children: options.map((option) {
         final active = selected.contains(option);
 
-        return GestureDetector(
+        return InkWell(
           onTap: () => _toggle(selected, option),
+          borderRadius: BorderRadius.circular(ZenyaRadius.pill),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
             decoration: BoxDecoration(
-              color: active ? primary.withValues(alpha: 0.16) : surface,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: active ? primary : border),
+              color: active
+                  ? ZenyaColors.primary.withValues(alpha: 0.10)
+                  : ZenyaColors.surface,
+              borderRadius: BorderRadius.circular(ZenyaRadius.pill),
+              border: Border.all(
+                color: active ? ZenyaColors.primary : ZenyaColors.border,
+                width: active ? 1.4 : 1,
+              ),
+              boxShadow: active
+                  ? [
+                      BoxShadow(
+                        color: ZenyaColors.primary.withValues(alpha: 0.08),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
+                      ),
+                    ]
+                  : null,
             ),
-            child: Text(
-              option,
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 180),
               style: TextStyle(
-                color: active ? primary : Colors.white,
+                color: active ? ZenyaColors.primary : ZenyaColors.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
               ),
+              child: Text(option),
             ),
           ),
         );
@@ -201,28 +213,32 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: ZenyaColors.background,
       appBar: AppBar(
-        backgroundColor: background,
+        backgroundColor: ZenyaColors.background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.white),
+        centerTitle: false,
+        iconTheme: const IconThemeData(color: ZenyaColors.textPrimary),
+        titleSpacing: 4,
         title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Instant Chat',
               style: TextStyle(
-                color: Colors.white,
-                fontSize: 21,
+                color: ZenyaColors.textPrimary,
+                fontSize: 25,
                 fontWeight: FontWeight.w900,
+                letterSpacing: -0.7,
               ),
             ),
             SizedBox(height: 2),
             Text(
-              'Find someone online now',
+              'Meet someone online right now',
               style: TextStyle(
-                color: muted,
-                fontSize: 11,
+                color: ZenyaColors.textSecondary,
+                fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -230,8 +246,9 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
         ),
       ),
       body: SafeArea(
+        top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 40),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 42),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -239,59 +256,126 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: primary.withValues(alpha: 0.60)),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      ZenyaColors.primary.withValues(alpha: 0.11),
+                      ZenyaColors.surface,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(
+                    color: ZenyaColors.primary.withValues(alpha: 0.18),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: ZenyaColors.primary.withValues(alpha: 0.06),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
                 child: const Row(
                   children: [
                     _InstantIcon(),
-                    SizedBox(width: 14),
+                    SizedBox(width: 15),
                     Expanded(
-                      child: Text(
-                        'Choose who you want to meet. Zenya will show active Instant Chat users matching your filters.',
-                        style: TextStyle(
-                          color: muted,
-                          height: 1.45,
-                          fontSize: 12,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Go live. Meet instantly.',
+                            style: TextStyle(
+                              color: ZenyaColors.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          SizedBox(height: 5),
+                          Text(
+                            'Set your vibe and Zenya will connect you with someone active now.',
+                            style: TextStyle(
+                              color: ZenyaColors.textSecondary,
+                              height: 1.45,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
               _sectionTitle(
-                'Gender',
-                subtitle: 'Who would you like to chat with?',
+                'Choose chat type',
+                subtitle:
+                    'Start with normal text chat or match for a video chat.',
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ModeCard(
+                      active: _chatMode == 'text',
+                      icon: Icons.chat_bubble_rounded,
+                      title: 'Text Chat',
+                      subtitle: 'Fast normal chat',
+                      onTap: () => setState(() => _chatMode = 'text'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _ModeCard(
+                      active: _chatMode == 'video',
+                      icon: Icons.videocam_rounded,
+                      title: 'Video Chat',
+                      subtitle: 'Live video match',
+                      onTap: () => setState(() => _chatMode = 'video'),
+                    ),
+                  ),
+                ],
+              ),
+              _sectionTitle(
+                'Who are you into?',
+                subtitle: 'Choose one or more genders.',
               ),
               _multiSelect(options: _genderOptions, selected: _selectedGenders),
               _sectionTitle(
-                'Desires',
-                subtitle: 'Optional. Select one or more.',
+                'Your vibe',
+                subtitle: 'Optional. Pick the desires that fit the moment.',
               ),
               _multiSelect(options: _desireOptions, selected: _selectedDesires),
-              _sectionTitle('Looking for'),
+              _sectionTitle('What are you looking for?'),
               _multiSelect(
                 options: _lookingForOptions,
                 selected: _selectedLookingFor,
               ),
-              _sectionTitle('Location'),
+              _sectionTitle(
+                'Location',
+                subtitle: 'Narrow down who appears in your live search.',
+              ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: surface,
+                  color: ZenyaColors.surface,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: border),
+                  border: Border.all(color: ZenyaColors.border),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _country,
                     isExpanded: true,
-                    dropdownColor: surface,
-                    iconEnabledColor: primary,
+                    dropdownColor: ZenyaColors.surface,
+                    icon: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: ZenyaColors.primary,
+                    ),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: ZenyaColors.textPrimary,
                       fontWeight: FontWeight.w700,
+                      fontSize: 14,
                     ),
                     items: _countryOptions.map((country) {
                       return DropdownMenuItem(
@@ -300,70 +384,83 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                       );
                     }).toList(),
                     onChanged: (value) {
-                      if (value != null) setState(() => _country = value);
+                      if (value != null) {
+                        setState(() => _country = value);
+                      }
                     },
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 11),
               TextField(
                 controller: _cityController,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(
+                  color: ZenyaColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
                 decoration: InputDecoration(
                   hintText: 'City',
-                  hintStyle: const TextStyle(color: muted),
+                  hintStyle: const TextStyle(color: ZenyaColors.textMuted),
+                  prefixIcon: const Icon(
+                    Icons.location_on_outlined,
+                    color: ZenyaColors.textMuted,
+                  ),
                   filled: true,
-                  fillColor: surface,
+                  fillColor: ZenyaColors.surface,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 16,
+                    vertical: 17,
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
-                    borderSide: const BorderSide(color: border),
+                    borderSide: const BorderSide(color: ZenyaColors.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
-                    borderSide: const BorderSide(color: primary),
+                    borderSide: const BorderSide(
+                      color: ZenyaColors.primary,
+                      width: 1.5,
+                    ),
                   ),
                 ),
               ),
-              _sectionTitle('Age range'),
+              _sectionTitle(
+                'Age range',
+                subtitle: 'Choose the age range you want to meet.',
+              ),
               Container(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: const EdgeInsets.fromLTRB(17, 17, 17, 10),
                 decoration: BoxDecoration(
-                  color: surface,
+                  color: ZenyaColors.surface,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: border),
+                  border: Border.all(color: ZenyaColors.border),
                 ),
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        Text(
-                          '${_ageMin.round()} years',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
+                        _AgeBadge(value: _ageMin.round()),
+                        const Spacer(),
+                        const Text(
+                          'to',
+                          style: TextStyle(
+                            color: ZenyaColors.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const Spacer(),
-                        Text(
-                          '${_ageMax.round()} years',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
+                        _AgeBadge(value: _ageMax.round()),
                       ],
                     ),
+                    const SizedBox(height: 7),
                     RangeSlider(
                       values: RangeValues(_ageMin, _ageMax),
                       min: 18,
                       max: 80,
                       divisions: 62,
-                      activeColor: primary,
-                      inactiveColor: border,
+                      activeColor: ZenyaColors.primary,
+                      inactiveColor: ZenyaColors.border,
                       labels: RangeLabels(
                         _ageMin.round().toString(),
                         _ageMax.round().toString(),
@@ -378,29 +475,120 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 30),
+              const SizedBox(height: 32),
               SizedBox(
                 width: double.infinity,
-                height: 58,
+                height: 60,
                 child: FilledButton(
                   onPressed: _loading ? null : _startInstantChat,
                   style: FilledButton.styleFrom(
-                    backgroundColor: primary,
-                    disabledBackgroundColor: primary.withValues(alpha: 0.35),
+                    backgroundColor: ZenyaColors.primary,
+                    disabledBackgroundColor: ZenyaColors.primary.withValues(
+                      alpha: 0.35,
+                    ),
+                    elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),
-                  child: _loading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          'Find Instant Chats',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: _loading
+                        ? const SizedBox(
+                            key: ValueKey('loading'),
+                            width: 23,
+                            height: 23,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Row(
+                            key: ValueKey('button'),
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.bolt_rounded, color: Colors.white),
+                              SizedBox(width: 8),
+                              Text(
+                                'Find someone now',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeCard extends StatelessWidget {
+  const _ModeCard({
+    required this.active,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final bool active;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: active
+          ? ZenyaColors.primary.withValues(alpha: 0.10)
+          : ZenyaColors.surface,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: active ? ZenyaColors.primary : ZenyaColors.border,
+              width: active ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                icon,
+                color: active ? ZenyaColors.primary : ZenyaColors.textMuted,
+                size: 30,
+              ),
+              const SizedBox(height: 9),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: active ? ZenyaColors.primary : ZenyaColors.textPrimary,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: ZenyaColors.textMuted,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
                 ),
               ),
             ],
@@ -425,6 +613,32 @@ class _InstantIcon extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 30),
+    );
+  }
+}
+
+class _AgeBadge extends StatelessWidget {
+  const _AgeBadge({required this.value});
+
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+      decoration: BoxDecoration(
+        color: ZenyaColors.primary.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(ZenyaRadius.pill),
+      ),
+      child: Text(
+        '$value years',
+        style: const TextStyle(
+          color: ZenyaColors.primary,
+          fontSize: 13,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
     );
   }
 }

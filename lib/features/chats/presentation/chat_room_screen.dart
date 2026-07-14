@@ -50,6 +50,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   Timer? _typingTimer;
   Timer? _recordTimer;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>?
+  _typingSubscription;
 
   bool _otherTyping = false;
   bool _sending = false;
@@ -76,6 +78,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   void dispose() {
     _typingTimer?.cancel();
     _recordTimer?.cancel();
+    _typingSubscription?.cancel();
     _updateTyping(false);
     _messageController.dispose();
     _audioRecorder.dispose();
@@ -84,16 +87,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   void _listenTyping() {
-    _db.collection('chats').doc(widget.chatId).snapshots().listen((snap) {
-      if (!snap.exists || !mounted) return;
+    _typingSubscription?.cancel();
 
-      final data = snap.data() ?? {};
-      final typing = data['typing'];
+    _typingSubscription = _db
+        .collection('chats')
+        .doc(widget.chatId)
+        .snapshots()
+        .listen((snap) {
+          if (!snap.exists || !mounted) return;
 
-      setState(() {
-        _otherTyping = typing is Map && typing[widget.otherUserId] == true;
-      });
-    });
+          final data = snap.data() ?? {};
+          final typing = data['typing'];
+
+          setState(() {
+            _otherTyping = typing is Map && typing[widget.otherUserId] == true;
+          });
+        });
   }
 
   Future<void> _markAsRead() async {
@@ -167,7 +176,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     } catch (_) {
       _showMessage('Message failed.');
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() => _sending = false);
+      }
     }
   }
 
@@ -232,6 +243,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   Future<void> _pickMedia(ImageSource source, {required bool video}) async {
+    if (_sending || _recording || _uploadingVoice) return;
+
     try {
       final XFile? picked = video
           ? await _picker.pickVideo(source: source)
@@ -263,7 +276,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   void _openMediaMenu() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: surface,
+      backgroundColor: ZenyaColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -433,9 +446,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(backgroundColor: surface, content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
+    );
   }
 
   @override
@@ -487,7 +500,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
                   return ListView.builder(
                     reverse: true,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
                     itemCount: messages.length,
                     itemBuilder: (context, index) {
                       final doc = messages[index];
@@ -550,46 +563,150 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String initial = name.trim().isEmpty
+        ? '?'
+        : name.trim()[0].toUpperCase();
+
+    final bool typing = subtitle.toLowerCase().contains('typing');
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 12, 14, 12),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: ZenyaColors.border)),
+      padding: const EdgeInsets.fromLTRB(12, 10, 14, 12),
+      decoration: BoxDecoration(
+        color: ZenyaColors.background,
+        border: const Border(bottom: BorderSide(color: ZenyaColors.border)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: ZenyaColors.text.withValues(alpha: 0.025),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
       ),
       child: Row(
-        children: [
-          IconButton(
-            onPressed: onBack,
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: Colors.white,
+        children: <Widget>[
+          Material(
+            color: ZenyaColors.surface,
+            shape: const CircleBorder(),
+            child: InkWell(
+              onTap: onBack,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: ZenyaColors.text,
+                  size: 18,
+                ),
+              ),
             ),
           ),
+          const SizedBox(width: 10),
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: ZenyaColors.primary.withValues(alpha: 0.11),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: ZenyaColors.primary.withValues(alpha: 0.18),
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              initial,
+              style: const TextStyle(
+                color: ZenyaColors.primary,
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              children: <Widget>[
                 Text(
                   name,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
+                    color: ZenyaColors.text,
+                    fontSize: 17,
                     fontWeight: FontWeight.w900,
+                    letterSpacing: -0.25,
                   ),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: ZenyaColors.primary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Row(
+                  children: <Widget>[
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: typing
+                            ? ZenyaColors.primary
+                            : ZenyaColors.success,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      child: Text(
+                        subtitle,
+                        key: ValueKey<String>(subtitle),
+                        style: TextStyle(
+                          color: typing
+                              ? ZenyaColors.primary
+                              : ZenyaColors.textMuted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+          _ChatHeaderAction(icon: Icons.videocam_outlined, onTap: () {}),
+          const SizedBox(width: 7),
+          _ChatHeaderAction(icon: Icons.more_horiz_rounded, onTap: () {}),
         ],
+      ),
+    );
+  }
+}
+
+class _ChatHeaderAction extends StatelessWidget {
+  const _ChatHeaderAction({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: ZenyaColors.surface,
+      borderRadius: BorderRadius.circular(ZenyaRadius.medium),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(ZenyaRadius.medium),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            border: Border.all(color: ZenyaColors.border),
+            borderRadius: BorderRadius.circular(ZenyaRadius.medium),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, color: ZenyaColors.text, size: 20),
+        ),
       ),
     );
   }
@@ -602,17 +719,37 @@ class _StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      color: ZenyaColors.surface,
-      alignment: Alignment.center,
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: ZenyaColors.primary,
-          fontWeight: FontWeight.w900,
-        ),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: ZenyaColors.primary.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(ZenyaRadius.medium),
+        border: Border.all(color: ZenyaColors.primary.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          const SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(
+              color: ZenyaColors.primary,
+              strokeWidth: 2,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Text(
+            text,
+            style: const TextStyle(
+              color: ZenyaColors.primary,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -648,27 +785,55 @@ class _MessageBubble extends StatelessWidget {
   String _formatSeconds(int seconds) {
     final mins = seconds ~/ 60;
     final secs = seconds % 60;
+
     return '$mins:${secs.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
+    final Color foreground = isMine ? ZenyaColors.background : ZenyaColors.text;
+
+    final Color secondaryForeground = isMine
+        ? ZenyaColors.background.withValues(alpha: 0.76)
+        : ZenyaColors.textMuted;
+
     Widget content;
 
     if (type == 'image') {
       content = GestureDetector(
         onTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => _FullScreenImage(url: mediaUrl)),
+            MaterialPageRoute<void>(
+              builder: (_) => _FullScreenImage(url: mediaUrl),
+            ),
           );
         },
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: Image.network(
             mediaUrl,
-            width: 230,
-            height: 280,
+            width: 238,
+            height: 286,
             fit: BoxFit.cover,
+            loadingBuilder:
+                (
+                  BuildContext context,
+                  Widget child,
+                  ImageChunkEvent? progress,
+                ) {
+                  if (progress == null) return child;
+
+                  return Container(
+                    width: 238,
+                    height: 286,
+                    color: ZenyaColors.background,
+                    alignment: Alignment.center,
+                    child: const CircularProgressIndicator(
+                      color: ZenyaColors.primary,
+                      strokeWidth: 2,
+                    ),
+                  );
+                },
           ),
         ),
       );
@@ -676,22 +841,31 @@ class _MessageBubble extends StatelessWidget {
       content = GestureDetector(
         onTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => _VideoViewer(url: mediaUrl)),
+            MaterialPageRoute<void>(
+              builder: (_) => _VideoViewer(url: mediaUrl),
+            ),
           );
         },
         child: Container(
-          width: 230,
-          height: 180,
+          width: 238,
+          height: 184,
           decoration: BoxDecoration(
-            color: Colors.black,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: ZenyaColors.border),
+            color: ZenyaColors.text,
+            borderRadius: BorderRadius.circular(18),
           ),
-          child: const Center(
-            child: Icon(
-              Icons.play_circle_fill_rounded,
+          alignment: Alignment.center,
+          child: Container(
+            width: 62,
+            height: 62,
+            decoration: BoxDecoration(
+              color: ZenyaColors.background.withValues(alpha: 0.92),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.play_arrow_rounded,
               color: ZenyaColors.primary,
-              size: 58,
+              size: 37,
             ),
           ),
         ),
@@ -699,86 +873,161 @@ class _MessageBubble extends StatelessWidget {
     } else if (type == 'audio') {
       content = GestureDetector(
         onTap: () => onPlayVoice(messageId, mediaUrl),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              playing ? Icons.stop_circle_rounded : Icons.play_circle_rounded,
-              color: isMine ? Colors.black : Colors.white,
-              size: 28,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              playing ? 'Playing...' : 'Voice note',
-              style: TextStyle(
-                color: isMine ? Colors.black : Colors.white,
-                fontWeight: FontWeight.w900,
+        child: SizedBox(
+          width: 205,
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 39,
+                height: 39,
+                decoration: BoxDecoration(
+                  color: isMine
+                      ? ZenyaColors.background.withValues(alpha: 0.18)
+                      : ZenyaColors.primary.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                  color: foreground,
+                  size: 24,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              _formatSeconds(audioDuration),
-              style: TextStyle(
-                color: isMine ? Colors.black87 : ZenyaColors.textMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      playing ? 'Playing voice note' : 'Voice note',
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: List<Widget>.generate(
+                        13,
+                        (int index) => Expanded(
+                          child: Container(
+                            height: 2 + ((index % 4) * 1.6),
+                            margin: const EdgeInsets.symmetric(horizontal: 1),
+                            decoration: BoxDecoration(
+                              color: secondaryForeground.withValues(
+                                alpha: 0.55,
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              const SizedBox(width: 9),
+              Text(
+                _formatSeconds(audioDuration),
+                style: TextStyle(
+                  color: secondaryForeground,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     } else {
       content = Text(
         text,
         style: TextStyle(
-          color: isMine ? Colors.black : Colors.white,
-          fontSize: 15,
-          height: 1.4,
+          color: foreground,
+          fontSize: 14.5,
+          height: 1.42,
           fontWeight: FontWeight.w600,
         ),
       );
     }
 
+    final bool media = type == 'image' || type == 'video';
+
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: EdgeInsets.only(
+          bottom: 10,
+          left: isMine ? 44 : 0,
+          right: isMine ? 0 : 44,
+        ),
         child: Column(
           crossAxisAlignment: isMine
               ? CrossAxisAlignment.end
               : CrossAxisAlignment.start,
-          children: [
+          children: <Widget>[
             Container(
-              constraints: const BoxConstraints(maxWidth: 290),
-              padding: type == 'image' || type == 'video'
-                  ? const EdgeInsets.all(5)
-                  : const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+              constraints: const BoxConstraints(maxWidth: 294),
+              padding: media
+                  ? const EdgeInsets.all(4)
+                  : const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
               decoration: BoxDecoration(
-                color: isMine ? ZenyaColors.primary : ZenyaColors.card,
+                color: isMine ? ZenyaColors.primary : ZenyaColors.surface,
                 borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(20),
-                  topRight: const Radius.circular(20),
-                  bottomLeft: Radius.circular(isMine ? 20 : 5),
-                  bottomRight: Radius.circular(isMine ? 5 : 20),
+                  topLeft: const Radius.circular(22),
+                  topRight: const Radius.circular(22),
+                  bottomLeft: Radius.circular(isMine ? 22 : 6),
+                  bottomRight: Radius.circular(isMine ? 6 : 22),
                 ),
                 border: isMine ? null : Border.all(color: ZenyaColors.border),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: ZenyaColors.text.withValues(alpha: 0.035),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
               ),
+              clipBehavior: Clip.antiAlias,
               child: content,
             ),
             const SizedBox(height: 4),
-            Text(
-              isMine
-                  ? '$time  ${seen
-                        ? '✓✓ Seen'
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  time,
+                  style: const TextStyle(
+                    color: ZenyaColors.textMuted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (isMine) ...<Widget>[
+                  const SizedBox(width: 5),
+                  Icon(
+                    seen
+                        ? Icons.done_all_rounded
                         : delivered
-                        ? '✓✓ Delivered'
-                        : '✓ Sent'}'
-                  : time,
-              style: const TextStyle(
-                color: ZenyaColors.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+                        ? Icons.done_all_rounded
+                        : Icons.done_rounded,
+                    size: 14,
+                    color: seen ? ZenyaColors.primary : ZenyaColors.textMuted,
+                  ),
+                  if (seen) ...<Widget>[
+                    const SizedBox(width: 3),
+                    const Text(
+                      'Seen',
+                      style: TextStyle(
+                        color: ZenyaColors.primary,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ],
+              ],
             ),
           ],
         ),
@@ -809,78 +1058,160 @@ class _InputBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 18),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: ZenyaColors.border)),
+      padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
+      decoration: BoxDecoration(
+        color: ZenyaColors.background,
+        border: const Border(top: BorderSide(color: ZenyaColors.border)),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: ZenyaColors.text.withValues(alpha: 0.035),
+            blurRadius: 18,
+            offset: const Offset(0, -5),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          IconButton(
-            onPressed: onMedia,
-            icon: const Icon(
-              Icons.add_photo_alternate_rounded,
-              color: ZenyaColors.primary,
-            ),
+        children: <Widget>[
+          _ComposerAction(
+            icon: Icons.add_rounded,
+            active: false,
+            onTap: onMedia,
           ),
-          IconButton(
-            onPressed: onVoice,
-            icon: Icon(
-              recording ? Icons.stop_circle_rounded : Icons.mic_rounded,
-              color: recording ? Colors.redAccent : ZenyaColors.primary,
-            ),
-          ),
+          const SizedBox(width: 7),
           Expanded(
-            child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              minLines: 1,
-              maxLines: 5,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Type a message...',
-                hintStyle: const TextStyle(color: ZenyaColors.textMuted),
-                filled: true,
-                fillColor: ZenyaColors.surface,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 13,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: const BorderSide(color: ZenyaColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: const BorderSide(color: ZenyaColors.primary),
-                ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              decoration: BoxDecoration(
+                color: ZenyaColors.surface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: ZenyaColors.border),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      onChanged: onChanged,
+                      minLines: 1,
+                      maxLines: 5,
+                      keyboardType: TextInputType.multiline,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: const TextStyle(
+                        color: ZenyaColors.text,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Message...',
+                        hintStyle: TextStyle(
+                          color: ZenyaColors.textMuted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.fromLTRB(16, 14, 8, 14),
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: onVoice,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(5, 8, 12, 10),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        child: Icon(
+                          recording
+                              ? Icons.stop_circle_rounded
+                              : Icons.mic_none_rounded,
+                          key: ValueKey<bool>(recording),
+                          color: recording
+                              ? ZenyaColors.danger
+                              : ZenyaColors.textMuted,
+                          size: 23,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
           const SizedBox(width: 8),
           GestureDetector(
             onTap: sending ? null : onSend,
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
               width: 48,
               height: 48,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: ZenyaColors.primary,
                 shape: BoxShape.circle,
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: ZenyaColors.primary.withValues(alpha: 0.22),
+                    blurRadius: 16,
+                    offset: const Offset(0, 7),
+                  ),
+                ],
               ),
               alignment: Alignment.center,
               child: sending
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
+                      width: 19,
+                      height: 19,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.black,
+                        color: ZenyaColors.background,
                       ),
                     )
-                  : const Icon(Icons.arrow_upward_rounded, color: Colors.black),
+                  : const Icon(
+                      Icons.arrow_upward_rounded,
+                      color: ZenyaColors.background,
+                      size: 24,
+                    ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ComposerAction extends StatelessWidget {
+  const _ComposerAction({
+    required this.icon,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: active
+          ? ZenyaColors.primary.withValues(alpha: 0.10)
+          : ZenyaColors.surface,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: ZenyaColors.border),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, color: ZenyaColors.primary, size: 25),
+        ),
       ),
     );
   }
@@ -905,7 +1236,7 @@ class _MediaOption extends StatelessWidget {
       title: Text(
         title,
         style: const TextStyle(
-          color: Colors.white,
+          color: ZenyaColors.text,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -922,7 +1253,7 @@ class _EmptyMessages extends StatelessWidget {
       child: Text(
         'Say hello 👋',
         style: TextStyle(
-          color: Colors.white,
+          color: ZenyaColors.text,
           fontSize: 24,
           fontWeight: FontWeight.w900,
         ),

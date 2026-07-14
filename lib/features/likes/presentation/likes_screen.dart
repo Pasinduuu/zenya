@@ -1,10 +1,16 @@
+import 'dart:ui';
+
+// ignore_for_file: unused_element, unused_field
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/zenya_theme.dart';
+import '../../../shared/ui/zenya_components.dart';
 
 import '../../chats/presentation/chat_room_screen.dart';
+import '../../premium/presentation/premium_screen.dart';
 
 class LikesScreen extends StatefulWidget {
   const LikesScreen({super.key});
@@ -46,15 +52,17 @@ class _LikesScreenState extends State<LikesScreen> {
     try {
       setState(() => _loading = true);
 
-      _hasLikesAccess = await _canSeeLikes();
-      _blockedIds = await _loadBlockedUsers();
+      final results = await Future.wait([_canSeeLikes(), _loadBlockedUsers()]);
+
+      _hasLikesAccess = results[0] as bool;
+      _blockedIds = results[1] as List<String>;
 
       final likesSnap = await _db
           .collection('likes')
           .where('toUserId', isEqualTo: _uid)
           .get();
 
-      final users = <Map<String, dynamic>>[];
+      final Map<String, Map<String, dynamic>> likesByUserId = {};
 
       for (final likeDoc in likesSnap.docs) {
         final like = likeDoc.data();
@@ -65,18 +73,46 @@ class _LikesScreenState extends State<LikesScreen> {
         if (fromUserId.isEmpty) continue;
         if (_blockedIds.contains(fromUserId)) continue;
 
-        final userSnap = await _db.collection('users').doc(fromUserId).get();
+        likesByUserId[fromUserId] = {
+          'likeId': likeDoc.id,
+          'likedAt': like['createdAt'],
+        };
+      }
 
-        if (userSnap.exists) {
+      final userIds = likesByUserId.keys.toList();
+      final users = <Map<String, dynamic>>[];
+
+      for (var i = 0; i < userIds.length; i += 10) {
+        final batchIds = userIds.skip(i).take(10).toList();
+
+        final usersSnap = await _db
+            .collection('users')
+            .where(FieldPath.documentId, whereIn: batchIds)
+            .get();
+
+        for (final userDoc in usersSnap.docs) {
+          final likeMeta = likesByUserId[userDoc.id] ?? {};
+
           users.add({
-            'id': userSnap.id,
-            'uid': fromUserId,
-            'likeId': likeDoc.id,
-            'likedAt': like['createdAt'],
-            ...?userSnap.data(),
+            'id': userDoc.id,
+            'uid': userDoc.id,
+            'likeId': likeMeta['likeId'],
+            'likedAt': likeMeta['likedAt'],
+            ...userDoc.data(),
           });
         }
       }
+
+      users.sort((a, b) {
+        final aTime = a['likedAt'];
+        final bTime = b['likedAt'];
+
+        if (aTime is Timestamp && bTime is Timestamp) {
+          return bTime.compareTo(aTime);
+        }
+
+        return 0;
+      });
 
       if (!mounted) return;
 
@@ -95,10 +131,20 @@ class _LikesScreenState extends State<LikesScreen> {
     final snap = await _db.collection('users').doc(_uid).get();
     final user = snap.data() ?? {};
 
+    final subscriptionTier =
+        user['subscriptionTier']?.toString().toLowerCase() ?? '';
+
+    final premiumTier = user['premiumTier']?.toString().toLowerCase() ?? '';
+
     return user['premium'] == true ||
-        user['subscriptionTier'] == 'premium' ||
-        user['subscriptionTier'] == 'premiumPlus' ||
-        user['subscriptionTier'] == 'vip';
+        user['isPremium'] == true ||
+        subscriptionTier == 'premium' ||
+        subscriptionTier == 'premiumplus' ||
+        subscriptionTier == 'vip' ||
+        premiumTier == 'premium' ||
+        premiumTier == 'premiumplus' ||
+        premiumTier == 'gold' ||
+        premiumTier == 'vip';
   }
 
   Future<List<String>> _loadBlockedUsers() async {
@@ -206,10 +252,7 @@ class _LikesScreenState extends State<LikesScreen> {
             backgroundColor: surface,
             title: const Text(
               "It's a match! 🎉",
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-              ),
+              style: ZenyaText.sectionTitle,
             ),
             content: Text(
               'You and ${_name(user)} can now message each other.',
@@ -355,6 +398,16 @@ class _LikesScreenState extends State<LikesScreen> {
     setState(() => _selectedUser = user);
   }
 
+  Future<void> _openPremium() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const PremiumScreen()));
+
+    if (!mounted) return;
+
+    await _loadLikes();
+  }
+
   void _goDiscover() {
     Navigator.of(context).pushReplacementNamed('/discover');
   }
@@ -368,52 +421,172 @@ class _LikesScreenState extends State<LikesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: ZenyaColors.background,
       body: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            _Header(onRefresh: _loadLikes),
-            Expanded(
-              child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: primary),
-                    )
-                  : _likedUsers.isEmpty
-                  ? _EmptyLikes(onDiscover: _goDiscover)
-                  : !_hasLikesAccess
-                  ? _LockedLikes(
-                      users: _likedUsers,
-                      getPhoto: _mainPhoto,
-                      onUnlock: () => _showMessage('Premium page coming next.'),
-                    )
-                  : _UnlockedLikes(
-                      users: _likedUsers,
-                      getPhoto: _mainPhoto,
-                      name: _name,
-                      meta: _meta,
-                      verified: _verified,
-                      onOpen: _openUser,
-                    ),
+        child: RefreshIndicator(
+          color: ZenyaColors.primary,
+          onRefresh: _loadLikes,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
             ),
-          ],
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                sliver: SliverToBoxAdapter(
+                  child: ZenyaHeader(
+                    title: 'Likes',
+                    subtitle: _likedUsers.isEmpty
+                        ? 'Connections start with a spark.'
+                        : '${_likedUsers.length} people are curious about you.',
+                    trailing: ZenyaIconButton(
+                      icon: Icons.refresh_rounded,
+                      onTap: _loadLikes,
+                    ),
+                  ),
+                ),
+              ),
+              if (_loading)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: ZenyaColors.primary,
+                    ),
+                  ),
+                )
+              else if (_likedUsers.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 24, 18, 110),
+                    child: _ModernEmptyLikes(onDiscover: _goDiscover),
+                  ),
+                )
+              else if (!_hasLikesAccess)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 120),
+                  sliver: SliverToBoxAdapter(
+                    child: _LockedLikes(
+                      users: _likedUsers,
+                      actionLoading: _actionLoading,
+                      onUnlock: _openPremium,
+                      onOpen: _openUser,
+                      onLike: _handleLikeBack,
+                      onPass: _handlePass,
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 120),
+                  sliver: SliverToBoxAdapter(
+                    child: _UnlockedLikes(
+                      users: _likedUsers,
+                      actionLoading: _actionLoading,
+                      onOpen: _openUser,
+                      onLike: _handleLikeBack,
+                      onPass: _handlePass,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-      bottomSheet: _selectedUser == null
-          ? null
-          : _UserModal(
-              user: _selectedUser!,
-              photo: _mainPhoto(_selectedUser!),
-              name: _name(_selectedUser!),
-              meta: _meta(_selectedUser!),
-              verified: _verified(_selectedUser!),
-              asText: _asText,
-              asArray: _asArray,
-              loading: _actionLoading,
-              onClose: () => setState(() => _selectedUser = null),
-              onPass: () => _handlePass(_selectedUser!),
-              onLike: () => _handleLikeBack(_selectedUser!),
+    );
+  }
+}
+
+class _ModernEmptyLikes extends StatelessWidget {
+  const _ModernEmptyLikes({required this.onDiscover});
+
+  final VoidCallback onDiscover;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: 170,
+                height: 170,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      ZenyaColors.primary.withValues(alpha: 0.18),
+                      ZenyaColors.primary.withValues(alpha: 0.04),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                width: 104,
+                height: 104,
+                decoration: BoxDecoration(
+                  color: ZenyaColors.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: ZenyaColors.border),
+                  boxShadow: ZenyaShadows.card,
+                ),
+                child: const Icon(
+                  Icons.favorite_rounded,
+                  color: ZenyaColors.primary,
+                  size: 47,
+                ),
+              ),
+              Positioned(top: 20, right: 24, child: _LikeSpark(size: 16)),
+              Positioned(bottom: 26, left: 24, child: _LikeSpark(size: 11)),
+            ],
+          ),
+          const SizedBox(height: 26),
+          const Text(
+            'No likes yet',
+            textAlign: TextAlign.center,
+            style: ZenyaText.pageTitle,
+          ),
+          const SizedBox(height: 10),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              'Your next spark could be one swipe away. Discover people who match your energy.',
+              textAlign: TextAlign.center,
+              style: ZenyaText.muted,
             ),
+          ),
+          const SizedBox(height: 28),
+          SizedBox(
+            width: 230,
+            child: ZenyaGradientButton(
+              label: 'Explore Discover',
+              icon: Icons.auto_awesome_rounded,
+              onTap: onDiscover,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LikeSpark extends StatelessWidget {
+  const _LikeSpark({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      Icons.auto_awesome_rounded,
+      size: size,
+      color: ZenyaColors.secondary,
     );
   }
 }
@@ -543,66 +716,71 @@ class _EmptyLikes extends StatelessWidget {
 class _LockedLikes extends StatelessWidget {
   const _LockedLikes({
     required this.users,
-    required this.getPhoto,
+    required this.actionLoading,
     required this.onUnlock,
+    required this.onOpen,
+    required this.onLike,
+    required this.onPass,
   });
 
   final List<Map<String, dynamic>> users;
-  final String Function(Map<String, dynamic>) getPhoto;
+  final bool actionLoading;
   final VoidCallback onUnlock;
+  final void Function(Map<String, dynamic> user) onOpen;
+  final Future<void> Function(Map<String, dynamic> user) onLike;
+  final Future<void> Function(Map<String, dynamic> user) onPass;
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 125),
+    return Column(
       children: [
-        Container(
-          padding: const EdgeInsets.all(26),
-          decoration: BoxDecoration(
-            color: _LikesScreenState.card,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: _LikesScreenState.border),
-          ),
+        ZenyaCard(
+          padding: const EdgeInsets.all(22),
           child: Column(
             children: [
-              const Text('🔒', style: TextStyle(fontSize: 42)),
-              const SizedBox(height: 14),
-              Text(
-                '${users.length} people already liked you',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  gradient: ZenyaColors.primaryGradient,
+                  shape: BoxShape.circle,
+                  boxShadow: ZenyaShadows.glow,
+                ),
+                child: const Icon(
+                  Icons.lock_rounded,
                   color: Colors.white,
-                  fontSize: 27,
-                  fontWeight: FontWeight.w900,
+                  size: 34,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 18),
               const Text(
-                'Upgrade to Zenya Premium to reveal everyone who liked your profile and match with them instantly.',
+                'Unlock your likes',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: _LikesScreenState.muted, height: 1.5),
+                style: ZenyaText.sectionTitle,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'See everyone who already liked you and match faster.',
+                textAlign: TextAlign.center,
+                style: ZenyaText.muted,
               ),
               const SizedBox(height: 22),
-              FilledButton(
-                onPressed: onUnlock,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _LikesScreenState.primary,
-                  foregroundColor: Colors.black,
-                ),
-                child: const Text('Unlock Likes'),
+              ZenyaGradientButton(
+                label: 'Unlock Likes',
+                icon: Icons.auto_awesome_rounded,
+                onTap: onUnlock,
               ),
             ],
           ),
         ),
         const SizedBox(height: 18),
         _LikesGrid(
-          users: users.take(6).toList(),
+          users: users,
           locked: true,
-          getPhoto: getPhoto,
-          name: (_) => '?',
-          meta: (_) => 'Premium',
-          verified: (_) => false,
-          onOpen: (_) => onUnlock(),
+          actionLoading: actionLoading,
+          onOpen: onOpen,
+          onLike: onLike,
+          onPass: onPass,
         ),
       ],
     );
@@ -612,86 +790,57 @@ class _LockedLikes extends StatelessWidget {
 class _UnlockedLikes extends StatelessWidget {
   const _UnlockedLikes({
     required this.users,
-    required this.getPhoto,
-    required this.name,
-    required this.meta,
-    required this.verified,
+    required this.actionLoading,
     required this.onOpen,
+    required this.onLike,
+    required this.onPass,
   });
 
   final List<Map<String, dynamic>> users;
-  final String Function(Map<String, dynamic>) getPhoto;
-  final String Function(Map<String, dynamic>) name;
-  final String Function(Map<String, dynamic>) meta;
-  final bool Function(Map<String, dynamic>) verified;
-  final void Function(Map<String, dynamic>) onOpen;
+  final bool actionLoading;
+  final void Function(Map<String, dynamic> user) onOpen;
+  final Future<void> Function(Map<String, dynamic> user) onLike;
+  final Future<void> Function(Map<String, dynamic> user) onPass;
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 125),
+    return Column(
       children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          margin: const EdgeInsets.only(bottom: 18),
-          decoration: BoxDecoration(
-            color: _LikesScreenState.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _LikesScreenState.border),
-          ),
+        ZenyaCard(
+          padding: const EdgeInsets.all(18),
           child: Row(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      users.length.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 38,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const Text(
-                      'people liked you',
-                      style: TextStyle(
-                        color: _LikesScreenState.muted,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: ZenyaColors.primary.withValues(alpha: 0.11),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.favorite_rounded,
+                  color: ZenyaColors.primary,
+                  size: 27,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: _LikesScreenState.primary,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: const Text(
-                  'Premium',
-                  style: TextStyle(
-                    color: Colors.black,
-                    fontWeight: FontWeight.w900,
-                  ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  '${users.length} ${users.length == 1 ? 'person likes' : 'people like'} you',
+                  style: ZenyaText.cardTitle,
                 ),
               ),
             ],
           ),
         ),
+        const SizedBox(height: 18),
         _LikesGrid(
           users: users,
           locked: false,
-          getPhoto: getPhoto,
-          name: name,
-          meta: meta,
-          verified: verified,
+          actionLoading: actionLoading,
           onOpen: onOpen,
+          onLike: onLike,
+          onPass: onPass,
         ),
       ],
     );
@@ -702,167 +851,306 @@ class _LikesGrid extends StatelessWidget {
   const _LikesGrid({
     required this.users,
     required this.locked,
-    required this.getPhoto,
-    required this.name,
-    required this.meta,
-    required this.verified,
+    required this.actionLoading,
     required this.onOpen,
+    required this.onLike,
+    required this.onPass,
   });
 
   final List<Map<String, dynamic>> users;
   final bool locked;
-  final String Function(Map<String, dynamic>) getPhoto;
-  final String Function(Map<String, dynamic>) name;
-  final String Function(Map<String, dynamic>) meta;
-  final bool Function(Map<String, dynamic>) verified;
-  final void Function(Map<String, dynamic>) onOpen;
+  final bool actionLoading;
+  final void Function(Map<String, dynamic> user) onOpen;
+  final Future<void> Function(Map<String, dynamic> user) onLike;
+  final Future<void> Function(Map<String, dynamic> user) onPass;
+
+  String _name(Map<String, dynamic> user) {
+    final values = [
+      user['displayName'],
+      user['fullName'],
+      user['firstName'],
+      'User',
+    ];
+
+    for (final value in values) {
+      final text = value?.toString().trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+
+    return 'User';
+  }
+
+  String _photo(Map<String, dynamic> user) {
+    final mainPhoto = user['mainPhotoUrl'];
+    if (mainPhoto is String && mainPhoto.trim().isNotEmpty) {
+      return mainPhoto.trim();
+    }
+
+    final photoUrl = user['photoUrl'];
+    if (photoUrl is String && photoUrl.trim().isNotEmpty) {
+      return photoUrl.trim();
+    }
+
+    final photos = user['photos'];
+    if (photos is List && photos.isNotEmpty) {
+      final first = photos.first;
+
+      if (first is String && first.trim().isNotEmpty) {
+        return first.trim();
+      }
+
+      if (first is Map) {
+        final nested = first['photoUrl'] ?? first['url'] ?? first['uri'];
+        if (nested is String && nested.trim().isNotEmpty) {
+          return nested.trim();
+        }
+      }
+    }
+
+    return '';
+  }
+
+  String _meta(Map<String, dynamic> user) {
+    final age = user['age']?.toString() ?? '';
+    final city = user['city']?.toString() ?? '';
+    final gender = user['gender']?.toString() ?? '';
+
+    final parts = [
+      if (age.isNotEmpty) '$age y.o.',
+      if (gender.isNotEmpty) gender,
+      if (city.isNotEmpty) city,
+    ];
+
+    return parts.isEmpty ? 'Liked your profile' : parts.join(' • ');
+  }
+
+  bool _verified(Map<String, dynamic> user) {
+    return user['verified'] == true ||
+        user['idVerificationCompleted'] == true ||
+        user['verificationStatus']?.toString().toLowerCase() == 'approved';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: users.map((user) {
-        final photo = getPhoto(user);
+    return GridView.builder(
+      itemCount: users.length,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+        childAspectRatio: 0.72,
+      ),
+      itemBuilder: (context, index) {
+        final user = users[index];
+        final name = _name(user);
+        final photo = _photo(user);
+        final verified = _verified(user);
 
         return GestureDetector(
-          onTap: () => onOpen(user),
-          child: SizedBox(
-            width: (MediaQuery.sizeOf(context).width - 48) / 2,
-            height: 245,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (photo.isNotEmpty)
-                    Image.network(photo, fit: BoxFit.cover)
-                  else
-                    Container(
-                      color: _LikesScreenState.card,
-                      alignment: Alignment.center,
-                      child: Text(
-                        locked ? '?' : name(user)[0].toUpperCase(),
-                        style: const TextStyle(
-                          color: _LikesScreenState.primary,
-                          fontSize: 64,
-                          fontWeight: FontWeight.w900,
+          onTap: locked ? null : () => onOpen(user),
+          child: Container(
+            decoration: ZenyaBox.card,
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (photo.isNotEmpty)
+                  locked
+                      ? ImageFiltered(
+                          imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                          child: Opacity(
+                            opacity: 0.16,
+                            child: Image.network(
+                              photo,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) {
+                                return _LikeProfilePlaceholder(name: 'Someone');
+                              },
+                            ),
+                          ),
+                        )
+                      : Image.network(
+                          photo,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) {
+                            return _LikeProfilePlaceholder(name: name);
+                          },
+                        )
+                else
+                  locked
+                      ? const _LikeProfilePlaceholder(name: 'Someone')
+                      : _LikeProfilePlaceholder(name: name),
+                if (locked)
+                  Positioned.fill(
+                    child: Container(
+                      color: ZenyaColors.background.withValues(alpha: 0.82),
+                      child: Center(
+                        child: Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            gradient: ZenyaColors.primaryGradient,
+                            shape: BoxShape.circle,
+                            boxShadow: ZenyaShadows.glow,
+                          ),
+                          child: const Icon(
+                            Icons.lock_rounded,
+                            color: Colors.white,
+                            size: 32,
+                          ),
                         ),
                       ),
                     ),
-                  if (locked)
-                    Container(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      alignment: Alignment.center,
-                      child: const Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('🔒', style: TextStyle(fontSize: 26)),
-                          SizedBox(height: 6),
-                          Text(
-                            'Premium',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
+                  ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Color(0x11000000),
+                          Color(0xCC000000),
                         ],
-                      ),
-                    )
-                  else ...[
-                    const Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.transparent,
-                              ZenyaColors.overlayDark,
-                            ],
-                          ),
-                        ),
+                        stops: [0.45, 0.65, 1],
                       ),
                     ),
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      right: 12,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Container(
-                            width: 34,
-                            height: 34,
-                            decoration: const BoxDecoration(
-                              color: _LikesScreenState.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              '♥',
-                              style: TextStyle(
-                                color: Colors.black,
+                          Expanded(
+                            child: Text(
+                              locked ? 'Someone likes you' : name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
-                          if (verified(user))
-                            Container(
-                              width: 26,
-                              height: 26,
-                              decoration: const BoxDecoration(
-                                color: ZenyaColors.verified,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.check_rounded,
-                                color: Colors.white,
-                                size: 16,
-                              ),
+                          if (!locked && verified)
+                            const Icon(
+                              Icons.verified_rounded,
+                              color: ZenyaColors.verified,
+                              size: 18,
                             ),
                         ],
                       ),
-                    ),
-                    Positioned(
-                      left: 13,
-                      right: 13,
-                      bottom: 14,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name(user),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            meta(user),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: _LikesScreenState.muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 4),
+                      Text(
+                        locked ? 'Premium required to reveal' : _meta(user),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.78),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
-                ],
-              ),
+                      if (!locked) ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _MiniLikeAction(
+                                icon: Icons.close_rounded,
+                                loading: actionLoading,
+                                onTap: () => onPass(user),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _MiniLikeAction(
+                                icon: Icons.favorite_rounded,
+                                featured: true,
+                                loading: actionLoading,
+                                onTap: () => onLike(user),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         );
-      }).toList(),
+      },
+    );
+  }
+}
+
+class _LikeProfilePlaceholder extends StatelessWidget {
+  const _LikeProfilePlaceholder({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty ? 'Z' : name.trim()[0].toUpperCase();
+
+    return Container(
+      decoration: const BoxDecoration(gradient: ZenyaColors.softGradient),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: ZenyaColors.primary,
+          fontSize: 54,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniLikeAction extends StatelessWidget {
+  const _MiniLikeAction({
+    required this.icon,
+    required this.onTap,
+    this.featured = false,
+    this.loading = false,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool featured;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: loading ? null : onTap,
+      child: Container(
+        height: 38,
+        decoration: BoxDecoration(
+          color: featured ? ZenyaColors.primary : Colors.white,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: featured ? ZenyaColors.primary : ZenyaColors.border,
+          ),
+        ),
+        child: Icon(
+          icon,
+          color: featured ? Colors.white : ZenyaColors.text,
+          size: 19,
+        ),
+      ),
     );
   }
 }

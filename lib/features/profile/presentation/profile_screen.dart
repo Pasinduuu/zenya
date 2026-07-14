@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/zenya_theme.dart';
+import '../../../shared/ui/zenya_components.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -13,20 +19,21 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   static const Color background = ZenyaColors.background;
-  static const Color surface = ZenyaColors.surface;
   static const Color card = ZenyaColors.card;
   static const Color border = ZenyaColors.border;
-  static const Color primary = ZenyaColors.primary;
   static const Color secondary = ZenyaColors.secondary;
   static const Color muted = ZenyaColors.textMuted;
   static const Color danger = ZenyaColors.danger;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseStorage _storage = FirebaseStorage.instance;
+  final ImagePicker _picker = ImagePicker();
 
   bool _loading = true;
   bool _saving = false;
   bool _loggingOut = false;
+  bool _uploadingPhoto = false;
 
   Map<String, dynamic>? _profile;
   List<String> _photos = <String>[];
@@ -272,7 +279,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadProfile() async {
+    debugPrint('ZENYA PROFILE: current user = ${_auth.currentUser?.email}');
+    debugPrint('ZENYA PROFILE: uid = $_uid');
+
     if (_uid.isEmpty) {
+      debugPrint('ZENYA PROFILE ERROR: Firebase currentUser is null.');
       if (mounted) {
         setState(() => _loading = false);
       }
@@ -284,9 +295,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         setState(() => _loading = true);
       }
 
-      final userSnapshot = await _db.collection('users').doc(_uid).get();
+      debugPrint('ZENYA PROFILE: requesting users/$_uid');
+
+      final userSnapshot = await _db
+          .collection('users')
+          .doc(_uid)
+          .get(const GetOptions(source: Source.server))
+          .timeout(
+            const Duration(seconds: 15),
+            onTimeout: () {
+              throw TimeoutException(
+                'Firestore did not respond within 15 seconds.',
+              );
+            },
+          );
+
+      debugPrint('ZENYA PROFILE: document exists = ${userSnapshot.exists}');
+      debugPrint('ZENYA PROFILE: document data = ${userSnapshot.data()}');
 
       if (!userSnapshot.exists) {
+        debugPrint('ZENYA PROFILE ERROR: users/$_uid does not exist.');
         if (mounted) {
           setState(() => _loading = false);
         }
@@ -432,47 +460,332 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadMessageStats() async {
-    try {
-      var sent = 0;
-      var received = 0;
+    if (_uid.isEmpty) return;
 
+    try {
       QuerySnapshot<Map<String, dynamic>> chatsSnapshot;
 
       try {
         chatsSnapshot = await _db
             .collection('chats')
             .where('users', arrayContains: _uid)
+            .limit(50)
             .get();
       } catch (_) {
         chatsSnapshot = await _db
             .collection('chats')
             .where('participants', arrayContains: _uid)
+            .limit(50)
             .get();
       }
 
-      for (final chat in chatsSnapshot.docs) {
-        final messages = await chat.reference.collection('messages').get();
+      final List<Future<Map<String, int>>> statRequests = chatsSnapshot.docs
+          .map((chat) async {
+            try {
+              final QuerySnapshot<Map<String, dynamic>> messages = await chat
+                  .reference
+                  .collection('messages')
+                  .orderBy('createdAt', descending: true)
+                  .limit(250)
+                  .get();
 
-        for (final messageDocument in messages.docs) {
-          final message = messageDocument.data();
+              int sent = 0;
+              int received = 0;
 
-          if (_text(message['senderId']) == _uid) {
-            sent++;
-          }
+              for (final messageDocument in messages.docs) {
+                final Map<String, dynamic> message = messageDocument.data();
 
-          if (_text(message['receiverId']) == _uid) {
-            received++;
-          }
-        }
+                final String senderId = _firstText([
+                  message['senderId'],
+                  message['senderUid'],
+                ]);
+
+                final String receiverId = _firstText([
+                  message['receiverId'],
+                  message['receiverUid'],
+                ]);
+
+                if (senderId == _uid) {
+                  sent++;
+                }
+
+                if (receiverId == _uid) {
+                  received++;
+                }
+              }
+
+              return <String, int>{'sent': sent, 'received': received};
+            } catch (_) {
+              return <String, int>{'sent': 0, 'received': 0};
+            }
+          })
+          .toList();
+
+      final List<Map<String, int>> results = await Future.wait(statRequests);
+
+      int sent = 0;
+      int received = 0;
+
+      for (final Map<String, int> result in results) {
+        sent += result['sent'] ?? 0;
+        received += result['received'] ?? 0;
       }
 
+      if (!mounted) return;
+
+      setState(() {
+        _messagesSent = sent;
+        _messagesReceived = received;
+      });
+    } catch (_) {
+      // Message insights are supplementary.
+      // A statistics failure must never block Profile.
+    }
+  }
+
+  Future<void> _pickAndUploadProfilePhoto({
+    required void Function(void Function()) setModalState,
+  }) async {
+    if (_uid.isEmpty) {
+      _showMessage('You must be logged in to upload photos.');
+      return;
+    }
+
+    if (_uploadingPhoto) return;
+
+    if (_photos.length >= 6) {
+      _showMessage('You can upload up to 6 photos.');
+      return;
+    }
+
+    XFile? picked;
+
+    try {
+      debugPrint('PROFILE PHOTO: opening image picker');
+
+      picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+
+      if (picked == null) {
+        debugPrint('PROFILE PHOTO: picker cancelled');
+        return;
+      }
+
+      debugPrint('PROFILE PHOTO: selected ${picked.path}');
+
+      final File file = File(picked.path);
+
+      if (!await file.exists()) {
+        debugPrint('PROFILE PHOTO: selected file does not exist');
+        _showMessage('Unable to read the selected photo.');
+        return;
+      }
+
+      final int fileSize = await file.length();
+
+      debugPrint('PROFILE PHOTO: file size $fileSize');
+
+      if (fileSize <= 0) {
+        _showMessage('Selected photo is empty.');
+        return;
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _uploadingPhoto = true;
+      });
+
+      setModalState(() {});
+
+      final String photoId = DateTime.now().millisecondsSinceEpoch.toString();
+
+      final String storagePath = 'users/$_uid/photos/profile_edit_$photoId.jpg';
+
+      debugPrint('PROFILE PHOTO: uploading to $storagePath');
+
+      final Reference ref = _storage.ref(storagePath);
+
+      final UploadTask task = ref.putFile(
+        file,
+        SettableMetadata(
+          contentType: 'image/jpeg',
+          customMetadata: <String, String>{
+            'uid': _uid,
+            'source': 'profile_edit',
+          },
+        ),
+      );
+
+      final TaskSnapshot snapshot = await task;
+
+      debugPrint('PROFILE PHOTO: upload state ${snapshot.state}');
+
+      if (snapshot.state != TaskState.success) {
+        throw FirebaseException(
+          plugin: 'firebase_storage',
+          code: 'upload-not-successful',
+          message: 'Profile photo upload did not complete.',
+        );
+      }
+
+      final String url = await ref.getDownloadURL();
+
+      debugPrint('PROFILE PHOTO: download url $url');
+
+      final List<String> updatedPhotos = <String>[
+        ..._photos.where((String photo) => photo.trim().isNotEmpty),
+        url,
+      ];
+
+      final String mainPhoto = _photos.isEmpty ? url : _photos.first;
+
+      await _db.collection('users').doc(_uid).set(<String, dynamic>{
+        'photos': updatedPhotos,
+        'mainPhotoUrl': mainPhoto,
+        'photoUrl': mainPhoto,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+
+      setState(() {
+        _photos = updatedPhotos;
+
+        _profile = <String, dynamic>{
+          ...?_profile,
+          'photos': updatedPhotos,
+          'mainPhotoUrl': mainPhoto,
+          'photoUrl': mainPhoto,
+        };
+      });
+
+      setModalState(() {});
+
+      _showMessage('Photo uploaded successfully.');
+
+      debugPrint('PROFILE PHOTO: upload completed successfully');
+    } on FirebaseException catch (error, stackTrace) {
+      debugPrint('PROFILE PHOTO FIREBASE ERROR: ${error.code}');
+
+      debugPrint('PROFILE PHOTO FIREBASE MESSAGE: ${error.message}');
+
+      debugPrint('PROFILE PHOTO FIREBASE STACK: $stackTrace');
+
+      _showMessage('Upload failed: ${error.code}');
+    } catch (error, stackTrace) {
+      debugPrint('PROFILE PHOTO UNKNOWN ERROR: $error');
+
+      debugPrint('PROFILE PHOTO UNKNOWN STACK: $stackTrace');
+
+      _showMessage('Unable to upload the selected photo.');
+    } finally {
       if (mounted) {
         setState(() {
-          _messagesSent = sent;
-          _messagesReceived = received;
+          _uploadingPhoto = false;
         });
+
+        setModalState(() {});
       }
-    } catch (_) {}
+    }
+  }
+
+  Future<void> _setMainProfilePhoto({
+    required String url,
+    required void Function(void Function()) setModalState,
+  }) async {
+    if (_uid.isEmpty) return;
+
+    try {
+      final updatedPhotos = <String>[
+        url,
+        ..._photos.where((photo) => photo != url),
+      ];
+
+      await _db.collection('users').doc(_uid).set({
+        'photos': updatedPhotos,
+        'mainPhotoUrl': url,
+        'photoUrl': url,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+
+      setState(() {
+        _photos = updatedPhotos;
+        _profile = {
+          ...?_profile,
+          'photos': updatedPhotos,
+          'mainPhotoUrl': url,
+          'photoUrl': url,
+        };
+      });
+
+      setModalState(() {});
+      _showMessage('Main photo updated.');
+    } catch (error) {
+      _showMessage('Could not update main photo.');
+    }
+  }
+
+  Future<void> _deleteProfilePhotoFromStorage(String url) async {
+    final String cleanUrl = url.trim();
+
+    if (cleanUrl.isEmpty) return;
+
+    try {
+      await _storage.refFromURL(cleanUrl).delete();
+    } catch (_) {
+      // Do not block profile cleanup if the file is already deleted,
+      // the URL is external, or Storage denies the delete.
+    }
+  }
+
+  Future<void> _removeProfilePhoto({
+    required String url,
+    required void Function(void Function()) setModalState,
+  }) async {
+    if (_uid.isEmpty) return;
+
+    if (_photos.length <= 1) {
+      _showMessage('You need at least one profile photo.');
+      return;
+    }
+
+    try {
+      final updatedPhotos = _photos.where((photo) => photo != url).toList();
+      final newMainPhoto = updatedPhotos.isEmpty ? '' : updatedPhotos.first;
+
+      await _db.collection('users').doc(_uid).set({
+        'photos': updatedPhotos,
+        'mainPhotoUrl': newMainPhoto,
+        'photoUrl': newMainPhoto,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      await _deleteProfilePhotoFromStorage(url);
+
+      if (!mounted) return;
+
+      setState(() {
+        _photos = updatedPhotos;
+        _profile = {
+          ...?_profile,
+          'photos': updatedPhotos,
+          'mainPhotoUrl': newMainPhoto,
+          'photoUrl': newMainPhoto,
+        };
+      });
+
+      setModalState(() {});
+      _showMessage('Photo removed.');
+    } catch (error) {
+      _showMessage('Could not remove photo.');
+    }
   }
 
   Future<void> _saveProfile() async {
@@ -600,7 +913,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     borderRadius: BorderRadius.vertical(
                       top: Radius.circular(34),
                     ),
-                    border: Border.fromBorderSide(BorderSide(color: border)),
+                    border: Border.fromBorderSide(
+                      BorderSide(color: ZenyaColors.border),
+                    ),
                   ),
                   child: Column(
                     children: [
@@ -609,7 +924,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         height: 5,
                         margin: const EdgeInsets.only(top: 12),
                         decoration: BoxDecoration(
-                          color: border,
+                          color: ZenyaColors.border,
                           borderRadius: BorderRadius.circular(20),
                         ),
                       ),
@@ -629,7 +944,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       Text(
                                         'Edit Profile',
                                         style: TextStyle(
-                                          color: Colors.white,
+                                          color: ZenyaColors.text,
                                           fontSize: 25,
                                           fontWeight: FontWeight.w900,
                                         ),
@@ -638,7 +953,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       Text(
                                         'Keep your profile updated for better matches.',
                                         style: TextStyle(
-                                          color: muted,
+                                          color: ZenyaColors.textMuted,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -651,12 +966,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       Navigator.of(sheetContext).pop(),
                                   icon: const Icon(
                                     Icons.close_rounded,
-                                    color: Colors.white,
+                                    color: ZenyaColors.text,
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 20),
+                            _buildEditPhotoManager(setModalState),
+                            const SizedBox(height: 24),
+
                             for (final field in editableFields)
                               _buildEditField(field, setModalState),
                             const SizedBox(height: 10),
@@ -665,7 +983,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: FilledButton(
                                 onPressed: _saving ? null : _saveProfile,
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: secondary,
+                                  backgroundColor: ZenyaColors.secondary,
                                   foregroundColor: Colors.black,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(17),
@@ -702,6 +1020,200 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _buildEditPhotoManager(void Function(void Function()) setModalState) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: ZenyaColors.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: ZenyaColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Profile Photos',
+            style: TextStyle(
+              color: ZenyaColors.text,
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Add up to 6 photos. Your main photo appears first on Discover.',
+            style: TextStyle(
+              color: ZenyaColors.textMuted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 126,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _photos.length + (_photos.length < 6 ? 1 : 0),
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                if (index == _photos.length) {
+                  return GestureDetector(
+                    onTap: _uploadingPhoto
+                        ? null
+                        : () => _pickAndUploadProfilePhoto(
+                            setModalState: setModalState,
+                          ),
+                    child: Container(
+                      width: 104,
+                      height: 124,
+                      decoration: BoxDecoration(
+                        color: ZenyaColors.background,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: ZenyaColors.primary,
+                          width: 1.4,
+                        ),
+                      ),
+                      child: _uploadingPhoto
+                          ? const Center(
+                              child: CircularProgressIndicator(
+                                color: ZenyaColors.primary,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.add_photo_alternate_rounded,
+                                  color: ZenyaColors.primary,
+                                  size: 30,
+                                ),
+                                SizedBox(height: 8),
+                                Text(
+                                  'Add',
+                                  style: TextStyle(
+                                    color: ZenyaColors.primary,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  );
+                }
+
+                final photo = _photos[index];
+                final isMain = index == 0;
+
+                return Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Image.network(
+                        photo,
+                        width: 104,
+                        height: 124,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: isMain
+                                ? ZenyaColors.primary
+                                : ZenyaColors.border,
+                            width: isMain ? 2 : 1,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (isMain)
+                      Positioned(
+                        left: 7,
+                        top: 7,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ZenyaColors.primary,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'Main',
+                            style: TextStyle(
+                              color: Colors.black,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: GestureDetector(
+                        onTap: () => _removeProfilePhoto(
+                          url: photo,
+                          setModalState: setModalState,
+                        ),
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.58),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            color: ZenyaColors.text,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (!isMain)
+                      Positioned(
+                        left: 7,
+                        right: 7,
+                        bottom: 7,
+                        child: GestureDetector(
+                          onTap: () => _setMainProfilePhoto(
+                            url: photo,
+                            setModalState: setModalState,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.62),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'Set main',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: ZenyaColors.text,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEditField(
     String key,
     void Function(void Function()) setModalState,
@@ -716,7 +1228,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Text(
             _labelFromKey(key),
             style: const TextStyle(
-              color: Colors.white,
+              color: ZenyaColors.text,
               fontSize: 13,
               fontWeight: FontWeight.w900,
             ),
@@ -730,7 +1242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               keyboardType: key == 'age' || key == 'phone'
                   ? TextInputType.number
                   : TextInputType.text,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: ZenyaColors.text),
               decoration: _inputDecoration(_labelFromKey(key)),
             )
           else
@@ -748,9 +1260,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   vertical: 15,
                 ),
                 decoration: BoxDecoration(
-                  color: card,
+                  color: ZenyaColors.card,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: border),
+                  border: Border.all(color: ZenyaColors.border),
                 ),
                 child: Row(
                   children: [
@@ -760,7 +1272,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ? 'Select ${_labelFromKey(key)}'
                             : _value(key),
                         style: TextStyle(
-                          color: _value(key).isEmpty ? muted : Colors.white,
+                          color: _value(key).isEmpty ? muted : ZenyaColors.text,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -768,7 +1280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      color: secondary,
+                      color: ZenyaColors.secondary,
                     ),
                   ],
                 ),
@@ -788,7 +1300,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: surface,
+      backgroundColor: ZenyaColors.surface,
       isScrollControlled: true,
       builder: (selectionContext) {
         return StatefulBuilder(
@@ -808,7 +1320,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: Text(
                             'Select ${_labelFromKey(key)}',
                             style: const TextStyle(
-                              color: Colors.white,
+                              color: ZenyaColors.text,
                               fontSize: 20,
                               fontWeight: FontWeight.w900,
                             ),
@@ -818,7 +1330,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           onPressed: () => Navigator.of(selectionContext).pop(),
                           icon: const Icon(
                             Icons.close_rounded,
-                            color: Colors.white,
+                            color: ZenyaColors.text,
                           ),
                         ),
                       ],
@@ -880,7 +1392,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         style: TextStyle(
                                           color: isSelected
                                               ? Colors.black
-                                              : Colors.white,
+                                              : ZenyaColors.text,
                                           fontWeight: FontWeight.w900,
                                         ),
                                       ),
@@ -908,7 +1420,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onPressed: () =>
                                 Navigator.of(selectionContext).pop(),
                             style: FilledButton.styleFrom(
-                              backgroundColor: secondary,
+                              backgroundColor: ZenyaColors.secondary,
                               foregroundColor: Colors.black,
                             ),
                             child: const Text(
@@ -931,17 +1443,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: muted),
+      hintStyle: const TextStyle(color: ZenyaColors.textMuted),
       filled: true,
       fillColor: card,
       contentPadding: const EdgeInsets.all(14),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: border),
+        borderSide: const BorderSide(color: ZenyaColors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: primary),
+        borderSide: const BorderSide(color: ZenyaColors.primary),
       ),
     );
   }
@@ -1017,373 +1529,246 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return '$gender • $age y.o. • $city';
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Scaffold(
-        backgroundColor: background,
-        body: Center(child: CircularProgressIndicator(color: secondary)),
-      );
-    }
+  bool _hasRealItems(dynamic value) {
+    return _displayArray(
+      value,
+    ).where((item) => item.trim().isNotEmpty && item != 'Not added').isNotEmpty;
+  }
 
-    if (_profile == null) {
-      return Scaffold(
-        backgroundColor: background,
-        body: SafeArea(
-          child: Center(
-            child: TextButton(
-              onPressed: _loadProfile,
-              child: const Text(
-                'Profile not found. Tap to retry.',
-                style: TextStyle(color: primary),
+  double get _profileCompletion {
+    var completed = 0;
+    const total = 8;
+
+    if (_displayName.trim().isNotEmpty &&
+        _displayName.toLowerCase() != 'user') {
+      completed++;
+    }
+    if (_photos.isNotEmpty) completed++;
+    if (_firstText([_profile?['bio'], _profile?['about']]).isNotEmpty) {
+      completed++;
+    }
+    if (_hasRealItems(_profile?['roles'] ?? _profile?['bdsmRoles'])) {
+      completed++;
+    }
+    if (_hasRealItems(_profile?['interests'])) completed++;
+    if (_hasRealItems(_profile?['lookingFor'])) completed++;
+    if (_firstText([_profile?['city']]).isNotEmpty) completed++;
+    if (_verified) completed++;
+
+    return completed / total;
+  }
+
+  Widget _modernHero() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Profile', style: ZenyaText.pageTitle),
               ),
+              ZenyaIconButton(
+                icon: Icons.settings_outlined,
+                onTap: _openEditProfile,
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Container(
+            height: 500,
+            width: double.infinity,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: ZenyaColors.surfaceElevated,
+              borderRadius: BorderRadius.circular(ZenyaRadius.xl),
+              boxShadow: ZenyaShadows.card,
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_mainPhoto.isNotEmpty)
+                  Image.network(
+                    _mainPhoto,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _heroInitial(),
+                  )
+                else
+                  _heroInitial(),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Color(0x22000000),
+                        Color(0xBB000000),
+                      ],
+                      stops: [0.45, 0.68, 1],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: GestureDetector(
+                    onTap: _openEditProfile,
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        shape: BoxShape.circle,
+                        boxShadow: ZenyaShadows.soft,
+                      ),
+                      child: const Icon(
+                        Icons.edit_rounded,
+                        color: ZenyaColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 22,
+                  right: 22,
+                  bottom: 22,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _displayName,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 31,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.7,
+                              ),
+                            ),
+                          ),
+                          if (_verified) ...[
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.verified_rounded,
+                              color: ZenyaColors.verified,
+                              size: 24,
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _metaText,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.88),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      ZenyaGradientButton(
+                        label: 'Edit profile',
+                        icon: Icons.auto_awesome_rounded,
+                        onTap: _openEditProfile,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroInitial() {
+    return Container(
+      decoration: const BoxDecoration(gradient: ZenyaColors.softGradient),
+      child: Center(
+        child: Container(
+          width: 128,
+          height: 128,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: ZenyaColors.primaryGradient,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            _displayName.isEmpty ? 'Z' : _displayName[0].toUpperCase(),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 58,
+              fontWeight: FontWeight.w900,
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    final personalDetails = _asMap(_profile?['personalDetails']);
-
-    return Scaffold(
-      backgroundColor: background,
-      body: RefreshIndicator(
-        color: primary,
-        onRefresh: _loadProfile,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(child: _buildHero()),
-            SliverToBoxAdapter(
-              child: _ProfileSection(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _sectionHeader(
-                      title: 'Photos',
-                      action: 'Edit',
-                      onTap: _openEditProfile,
-                    ),
-                    if (_photos.isEmpty)
-                      const Text(
-                        'No photos uploaded yet.',
-                        style: TextStyle(color: muted),
-                      )
-                    else
-                      SizedBox(
-                        height: 100,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _photos.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 9),
-                          itemBuilder: (context, index) {
-                            return ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
-                              child: Image.network(
-                                _photos[index],
-                                width: 94,
-                                height: 94,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) {
-                                  return Container(
-                                    width: 94,
-                                    height: 94,
-                                    color: surface,
-                                    child: const Icon(
-                                      Icons.broken_image_rounded,
-                                      color: muted,
-                                    ),
-                                  );
-                                },
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: _ProfileSection(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _SectionTitle('BDSM Roles'),
-                    const _SubTitle('I am'),
-                    _ChipWrap(
-                      items: _displayArray(
-                        _profile?['roles'] ??
-                            _profile?['bdsmRoles'] ??
-                            _profile?['desires'],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: _ProfileSection(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _SectionTitle('About me'),
-                    const _SubTitle("I'm into"),
-                    _ChipWrap(
-                      items: _displayArray(
-                        _profile?['interests'] ?? _profile?['sexuality'],
-                      ),
-                    ),
-                    const _SubTitle("I'm looking for"),
-                    _ChipWrap(items: _displayArray(_profile?['lookingFor'])),
-                    const _InfoHeading('Description'),
-                    Text(
-                      _firstText([
-                        _profile?['bio'],
-                        _profile?['about'],
-                        'No description added yet.',
-                      ]),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        height: 1.45,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const _InfoHeading('Limits'),
-                    Text(
-                      _firstText([_profile?['limits'], 'Not added']),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        height: 1.45,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: _ProfileSection(
-                child: Column(
-                  children: [
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: _SectionTitle('Insights'),
-                    ),
-                    const _DetailRow(label: 'Last visible login', value: 'Now'),
-                    _DetailRow(label: 'Profile views', value: '$_profileViews'),
-                    _DetailRow(
-                      label: 'Messages received',
-                      value: '$_messagesReceived',
-                    ),
-                    _DetailRow(label: 'Messages sent', value: '$_messagesSent'),
-                    _DetailRow(
-                      label: 'Response rate',
-                      value: _messagesReceived > 0 ? 'Active' : 'No data',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: _ProfileSection(
-                child: Column(
-                  children: [
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: _SectionTitle('Personal details'),
-                    ),
-                    _DetailRow(
-                      label: 'Gender',
-                      value: _firstText([
-                        _profile?['gender'],
-                        personalDetails['gender'],
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Relationship status',
-                      value: _firstText([
-                        _profile?['relationshipStatus'],
-                        _profile?['relationshipType'],
-                        personalDetails['relationshipStatus'],
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Height',
-                      value: _firstText([
-                        _profile?['height'],
-                        personalDetails['height'],
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Weight',
-                      value: _firstText([
-                        _profile?['weight'],
-                        personalDetails['weight'],
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Beard',
-                      value: _firstText([
-                        _profile?['beard'],
-                        personalDetails['beard'],
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Orientation',
-                      value: _firstText([
-                        _profile?['orientation'],
-                        personalDetails['orientation'],
-                        _toText(_profile?['sexuality']),
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Languages',
-                      value: _firstText([
-                        _toText(
-                          _profile?['languages'] ??
-                              personalDetails['languages'],
-                        ),
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Zodiac sign',
-                      value: _firstText([
-                        _profile?['zodiac'],
-                        personalDetails['zodiac'],
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Education',
-                      value: _firstText([
-                        _profile?['education'],
-                        personalDetails['education'],
-                        'Not added',
-                      ]),
-                    ),
-                    _DetailRow(
-                      label: 'Religion',
-                      value: _firstText([
-                        _profile?['religion'],
-                        personalDetails['religion'],
-                        'Not added',
-                      ]),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: _ProfileSection(
-                child: Column(
-                  children: [
-                    _sectionHeader(
-                      title: 'Visitors',
-                      action: 'All',
-                      onTap: _openVisitors,
-                    ),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: FilledButton(
-                        onPressed: _openVisitors,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: secondary,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                        ),
-                        child: const Text(
-                          'View profile visitors',
-                          style: TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: _ProfileSection(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _SectionTitle('Wall'),
-                    if (_wallPosts.isEmpty)
-                      const Text(
-                        'No wall posts yet.',
-                        style: TextStyle(color: muted),
-                      )
-                    else
-                      for (final post in _wallPosts)
-                        _WallPost(
-                          post: post,
-                          displayName: _displayName,
-                          mainPhoto: _mainPhoto,
-                          gender: _firstText([_profile?['gender'], 'User']),
-                          age: _firstText([_profile?['age'], '?']),
-                        ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
-                child: SizedBox(
-                  height: 56,
-                  child: FilledButton(
-                    onPressed: _openEditProfile,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: secondary,
-                      foregroundColor: Colors.black,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                    child: const Text(
-                      'Edit Profile',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
+  Widget _completionCard() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+      child: ZenyaCard(
+        onTap: _openEditProfile,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 76,
+              height: 76,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    width: 76,
+                    height: 76,
+                    child: CircularProgressIndicator(
+                      value: _profileCompletion,
+                      strokeWidth: 6,
+                      color: ZenyaColors.primary,
+                      backgroundColor: ZenyaColors.border,
+                      strokeCap: StrokeCap.round,
                     ),
                   ),
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(22, 12, 22, 130),
-                child: SizedBox(
-                  height: 56,
-                  child: OutlinedButton(
-                    onPressed: _loggingOut ? null : _logout,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: danger,
-                      side: const BorderSide(color: danger),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                    child: Text(
-                      _loggingOut ? 'Logging out...' : 'Logout',
-                      style: const TextStyle(fontWeight: FontWeight.w900),
+                  Text(
+                    '${(_profileCompletion * 100).round()}%',
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: ZenyaColors.text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      height: 1,
                     ),
                   ),
-                ),
+                ],
               ),
+            ),
+            const SizedBox(width: 16),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Make your profile stand out',
+                    style: ZenyaText.cardTitle,
+                  ),
+                  SizedBox(height: 5),
+                  Text(
+                    'Complete your profile to improve your match quality.',
+                    style: ZenyaText.muted,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: ZenyaColors.primary,
+              size: 17,
             ),
           ],
         ),
@@ -1391,164 +1776,332 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildHero() {
-    return SizedBox(
-      height: 520,
-      child: Stack(
-        fit: StackFit.expand,
+  Widget _photoGrid() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+      child: Column(
         children: [
-          if (_mainPhoto.isNotEmpty)
-            Image.network(
-              _mainPhoto,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _heroPlaceholder(),
-            )
-          else
-            _heroPlaceholder(),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.20),
-                  ZenyaColors.background.withValues(alpha: 0.80),
-                ],
-                stops: [0.45, 0.65, 1],
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Your photos', style: ZenyaText.sectionTitle),
               ),
-            ),
+              TextButton(
+                onPressed: _openEditProfile,
+                child: const Text(
+                  'Manage',
+                  style: TextStyle(
+                    color: ZenyaColors.primary,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
           ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(24, 25, 24, 28),
-              decoration: const BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
-                border: Border(top: BorderSide(color: border)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _displayName,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 30,
+          const SizedBox(height: 8),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: 6,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 0.78,
+            ),
+            itemBuilder: (context, index) {
+              if (index >= _photos.length) {
+                return GestureDetector(
+                  onTap: _openEditProfile,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: ZenyaColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(ZenyaRadius.lg),
+                      border: Border.all(color: ZenyaColors.borderStrong),
+                    ),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.add_rounded,
+                          color: ZenyaColors.primary,
+                          size: 30,
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Add photo',
+                          style: TextStyle(
+                            color: ZenyaColors.primary,
+                            fontSize: 11,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: const BoxDecoration(
-                          color: secondary,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      if (_verified) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 20,
-                          height: 20,
-                          decoration: const BoxDecoration(
-                            color: secondary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.check_rounded,
-                            size: 14,
-                            color: Colors.black,
-                          ),
-                        ),
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    _metaText,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  FilledButton(
-                    onPressed: _openEditProfile,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: secondary,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 28,
-                        vertical: 13,
+                );
+              }
+
+              final photo = _photos[index];
+
+              return GestureDetector(
+                onTap: _openEditProfile,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(ZenyaRadius.lg),
+                      child: Image.network(photo, fit: BoxFit.cover),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(ZenyaRadius.lg),
+                        border: Border.all(
+                          color: index == 0
+                              ? ZenyaColors.primary
+                              : ZenyaColors.border,
+                          width: index == 0 ? 2 : 1,
+                        ),
                       ),
                     ),
-                    child: const Text(
-                      'Edit profile',
-                      style: TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                    if (index == 0)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: ZenyaColors.primaryGradient,
+                            borderRadius: BorderRadius.circular(
+                              ZenyaRadius.pill,
+                            ),
+                          ),
+                          child: const Text(
+                            'MAIN',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _heroPlaceholder() {
-    return Container(
-      color: card,
-      alignment: Alignment.center,
-      child: Text(
-        _displayName.isEmpty ? '?' : _displayName[0].toUpperCase(),
-        style: const TextStyle(
-          color: secondary,
-          fontSize: 82,
-          fontWeight: FontWeight.w900,
+  Widget _infoCard(String title, IconData icon, Widget child) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+      child: ZenyaCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: ZenyaColors.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(icon, color: ZenyaColors.primary, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(title, style: ZenyaText.sectionTitle)),
+              ],
+            ),
+            const SizedBox(height: 18),
+            child,
+          ],
         ),
       ),
     );
   }
 
-  Widget _sectionHeader({
-    required String title,
-    required String action,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Row(
+  Widget _chipWrap(List<String> items) {
+    final clean = items.where((item) => item != 'Not added').toList();
+
+    if (clean.isEmpty) {
+      return const Text('Nothing added yet.', style: ZenyaText.muted);
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: clean
+          .map((item) => ZenyaChip(label: item, active: true))
+          .toList(),
+    );
+  }
+
+  Widget _modernAbout() {
+    return _infoCard(
+      'About me',
+      Icons.auto_awesome_outlined,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
+          Text(
+            _firstText([
+              _profile?['bio'],
+              _profile?['about'],
+              'Tell people a little more about yourself.',
+            ]),
+            style: ZenyaText.body,
           ),
-          TextButton(
-            onPressed: onTap,
-            child: Text(
-              action,
-              style: const TextStyle(
-                color: primary,
-                fontWeight: FontWeight.w900,
+          const SizedBox(height: 22),
+          const Text("I'm into", style: ZenyaText.cardTitle),
+          const SizedBox(height: 10),
+          _chipWrap(
+            _displayArray(_profile?['interests'] ?? _profile?['sexuality']),
+          ),
+          const SizedBox(height: 22),
+          const Text("I'm looking for", style: ZenyaText.cardTitle),
+          const SizedBox(height: 10),
+          _chipWrap(_displayArray(_profile?['lookingFor'])),
+        ],
+      ),
+    );
+  }
+
+  Widget _modernRoles() {
+    return _infoCard(
+      'My dynamic',
+      Icons.bolt_rounded,
+      _chipWrap(
+        _displayArray(
+          _profile?['roles'] ?? _profile?['bdsmRoles'] ?? _profile?['desires'],
+        ),
+      ),
+    );
+  }
+
+  Widget _modernInsights() {
+    return _infoCard(
+      'Insights',
+      Icons.analytics_outlined,
+      Column(
+        children: [
+          _ModernDetail(label: 'Profile views', value: '$_profileViews'),
+          _ModernDetail(
+            label: 'Messages received',
+            value: '$_messagesReceived',
+          ),
+          _ModernDetail(label: 'Messages sent', value: '$_messagesSent'),
+          _ModernDetail(
+            label: 'Wall posts',
+            value: '${_wallPosts.length}',
+            last: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modernDetails() {
+    final personalDetails = _asMap(_profile?['personalDetails']);
+
+    final details = [
+      MapEntry(
+        'Gender',
+        _firstText([
+          _profile?['gender'],
+          personalDetails['gender'],
+          'Not added',
+        ]),
+      ),
+      MapEntry(
+        'Relationship',
+        _firstText([
+          _profile?['relationshipStatus'],
+          personalDetails['relationshipStatus'],
+          'Not added',
+        ]),
+      ),
+      MapEntry(
+        'Orientation',
+        _firstText([
+          _profile?['orientation'],
+          personalDetails['orientation'],
+          'Not added',
+        ]),
+      ),
+      MapEntry(
+        'Languages',
+        _firstText([
+          _displayArray(
+            _profile?['languages'] ?? personalDetails['languages'],
+          ).join(', '),
+          'Not added',
+        ]),
+      ),
+      MapEntry(
+        'Zodiac',
+        _firstText([
+          _profile?['zodiac'],
+          personalDetails['zodiac'],
+          'Not added',
+        ]),
+      ),
+      MapEntry(
+        'Education',
+        _firstText([
+          _profile?['education'],
+          personalDetails['education'],
+          'Not added',
+        ]),
+      ),
+    ];
+
+    return _infoCard(
+      'Details',
+      Icons.person_outline_rounded,
+      Column(
+        children: details.asMap().entries.map((entry) {
+          return _ModernDetail(
+            label: entry.value.key,
+            value: entry.value.value,
+            last: entry.key == details.length - 1,
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _profileActions() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 36),
+      child: Column(
+        children: [
+          ZenyaGradientButton(
+            label: 'Edit profile',
+            icon: Icons.edit_rounded,
+            onTap: _openEditProfile,
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: OutlinedButton.icon(
+              onPressed: _loggingOut ? null : _logout,
+              icon: const Icon(Icons.logout_rounded, color: danger),
+              label: Text(
+                _loggingOut ? 'Logging out...' : 'Logout',
+                style: const TextStyle(
+                  color: danger,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
           ),
@@ -1557,8 +2110,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _openVisitors() {
-    Navigator.of(context).pushNamed('/visitors');
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: ZenyaColors.background,
+        body: Center(
+          child: CircularProgressIndicator(color: ZenyaColors.primary),
+        ),
+      );
+    }
+
+    if (_profile == null) {
+      return Scaffold(
+        backgroundColor: ZenyaColors.background,
+        body: SafeArea(
+          child: ZenyaEmptyState(
+            icon: Icons.person_off_outlined,
+            title: 'Profile unavailable',
+            message: 'We could not load your profile right now.',
+            buttonText: 'Try again',
+            onTap: _loadProfile,
+          ),
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: ZenyaColors.background,
+      body: RefreshIndicator(
+        color: ZenyaColors.primary,
+        onRefresh: _loadProfile,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          slivers: [
+            SliverSafeArea(
+              bottom: false,
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  _modernHero(),
+                  _completionCard(),
+                  _photoGrid(),
+                  _modernRoles(),
+                  _modernAbout(),
+                  _modernDetails(),
+                  _modernInsights(),
+                  _profileActions(),
+                ]),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _setController(String key, String value) {
@@ -1660,327 +2266,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showMessage(String message) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(backgroundColor: surface, content: Text(message)));
-  }
-}
-
-class _ProfileSection extends StatelessWidget {
-  const _ProfileSection({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-      decoration: const BoxDecoration(
-        color: _ProfileScreenState.card,
-        border: Border(
-          top: BorderSide(color: _ProfileScreenState.background, width: 7),
-        ),
-      ),
-      child: child,
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 24,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
-}
-
-class _SubTitle extends StatelessWidget {
-  const _SubTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 14),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 18,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoHeading extends StatelessWidget {
-  const _InfoHeading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 5),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 18,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
-}
-
-class _ChipWrap extends StatelessWidget {
-  const _ChipWrap({required this.items});
-
-  final List<String> items;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: items.map((item) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: _ProfileScreenState.background,
-            borderRadius: BorderRadius.circular(50),
-            border: Border.all(color: _ProfileScreenState.border),
-          ),
-          child: Text(
-            item,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 13,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.label, required this.value});
+class _ModernDetail extends StatelessWidget {
+  const _ModernDetail({
+    required this.label,
+    required this.value,
+    this.last = false,
+  });
 
   final String label;
   final String value;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _ProfileScreenState.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text(
-              value.isEmpty ? 'Not added' : value,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WallPost extends StatelessWidget {
-  const _WallPost({
-    required this.post,
-    required this.displayName,
-    required this.mainPhoto,
-    required this.gender,
-    required this.age,
-  });
-
-  final Map<String, dynamic> post;
-  final String displayName;
-  final String mainPhoto;
-  final String gender;
-  final String age;
-
-  @override
-  Widget build(BuildContext context) {
-    final caption = post['caption']?.toString() ?? '';
-    final imageUrl = post['imageUrl']?.toString() ?? '';
-
-    var likes = 0;
-
-    final rawLikes = post['likeCount'] ?? post['likes'];
-
-    if (rawLikes is num) {
-      likes = rawLikes.toInt();
-    } else if (rawLikes is Iterable) {
-      likes = rawLikes.length;
-    }
-
-    String date = 'Recently';
-
-    final createdAt = post['createdAt'];
-
-    if (createdAt is Timestamp) {
-      final value = createdAt.toDate();
-
-      date = '${value.day}/${value.month}/${value.year}';
-    }
-
-    return Container(
-      padding: const EdgeInsets.only(bottom: 20),
-      margin: const EdgeInsets.only(bottom: 24),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _ProfileScreenState.border)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: mainPhoto.isEmpty
-                    ? Container(
-                        width: 46,
-                        height: 46,
-                        color: _ProfileScreenState.background,
-                        alignment: Alignment.center,
-                        child: Text(
-                          displayName.isEmpty
-                              ? '?'
-                              : displayName[0].toUpperCase(),
-                          style: const TextStyle(
-                            color: _ProfileScreenState.secondary,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      )
-                    : Image.network(
-                        mainPhoto,
-                        width: 46,
-                        height: 46,
-                        fit: BoxFit.cover,
-                      ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Text(
-                      '$date • $gender • ${age}y.o.',
-                      style: const TextStyle(
-                        color: _ProfileScreenState.muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Text(
-                '•••',
-                style: TextStyle(
-                  color: _ProfileScreenState.muted,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          if (caption.isNotEmpty) ...[
-            const SizedBox(height: 15),
-            Text(
-              caption,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                height: 1.4,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-          if (imageUrl.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Image.network(
-                imageUrl,
-                width: double.infinity,
-                height: 320,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ],
-          const SizedBox(height: 13),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Comment',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                '$likes♡',
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(label, style: ZenyaText.label)),
+            const SizedBox(width: 16),
+            Flexible(
+              child: Text(
+                value.isEmpty ? 'Not added' : value,
+                textAlign: TextAlign.right,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: ZenyaColors.text,
+                  fontSize: 14,
                   fontWeight: FontWeight.w900,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
+        if (!last) ...[
+          const SizedBox(height: 14),
+          const Divider(height: 1, color: ZenyaColors.border),
+          const SizedBox(height: 14),
         ],
-      ),
+      ],
     );
   }
 }

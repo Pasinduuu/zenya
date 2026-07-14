@@ -6,6 +6,7 @@ import '../../../../core/theme/zenya_theme.dart';
 
 import '../../services/instant_chat_service.dart';
 import 'instant_chat_room_screen.dart';
+import 'instant_video_call_screen.dart';
 
 class InstantChatUsersScreen extends StatefulWidget {
   const InstantChatUsersScreen({
@@ -17,6 +18,7 @@ class InstantChatUsersScreen extends StatefulWidget {
     required this.city,
     required this.ageMin,
     required this.ageMax,
+    required this.mode,
   });
 
   final List<String> selectedGenders;
@@ -26,6 +28,7 @@ class InstantChatUsersScreen extends StatefulWidget {
   final String city;
   final int ageMin;
   final int ageMax;
+  final String mode;
 
   @override
   State<InstantChatUsersScreen> createState() => _InstantChatUsersScreenState();
@@ -33,13 +36,6 @@ class InstantChatUsersScreen extends StatefulWidget {
 
 class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
     with SingleTickerProviderStateMixin {
-  static const background = ZenyaColors.background;
-  static const surface = ZenyaColors.surface;
-  static const card = ZenyaColors.cardStrong;
-  static const border = ZenyaColors.border;
-  static const primary = ZenyaColors.primary;
-  static const muted = ZenyaColors.textMuted;
-
   final InstantChatService _service = InstantChatService();
 
   Timer? _searchTimer;
@@ -50,6 +46,8 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
 
   bool _starting = true;
   bool _navigating = false;
+  bool _searchInProgress = false;
+  bool _searchCancelled = false;
   String _status = 'Joining live chat...';
 
   @override
@@ -65,6 +63,8 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
   }
 
   Future<void> _startSearching() async {
+    _searchCancelled = false;
+
     setState(() {
       _starting = true;
       _status = 'Joining live chat...';
@@ -79,6 +79,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
         city: widget.city,
         ageMin: widget.ageMin,
         ageMax: widget.ageMax,
+        mode: widget.mode,
       );
 
       if (!mounted) return;
@@ -91,7 +92,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
       await _matchSubscription?.cancel();
 
       _matchSubscription = _service.watchMatch().listen((match) {
-        if (match != null) {
+        if (match != null && !_navigating && !_searchCancelled && mounted) {
           _openMatchedChat(match);
         }
       });
@@ -120,18 +121,41 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString()), backgroundColor: surface),
+        SnackBar(
+          content: Text(error.toString()),
+          backgroundColor: ZenyaColors.surface,
+        ),
       );
     }
   }
 
   Future<void> _runMatchSearch() async {
-    if (_navigating) return;
+    if (_navigating || _searchInProgress || _searchCancelled || !mounted) {
+      return;
+    }
 
-    final match = await _service.findMatch();
+    _searchInProgress = true;
 
-    if (match != null) {
-      await _openMatchedChat(match);
+    try {
+      final match = await _service.findMatch();
+
+      if (!mounted || _searchCancelled || _navigating) {
+        return;
+      }
+
+      if (match != null) {
+        await _openMatchedChat(match);
+      }
+    } catch (error) {
+      if (!mounted || _searchCancelled || _navigating) {
+        return;
+      }
+
+      setState(() {
+        _status = 'Still looking for someone live...';
+      });
+    } finally {
+      _searchInProgress = false;
     }
   }
 
@@ -151,11 +175,17 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
 
     final shouldSearchAgain = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => InstantChatRoomScreen(
-          chatId: match.sessionId,
-          otherUserId: match.otherUserId,
-          name: match.otherUserName,
-        ),
+        builder: (_) => widget.mode == 'video'
+            ? InstantVideoCallScreen(
+                channelName: 'instant_\${match.sessionId}',
+                name: match.otherUserName,
+              )
+            : InstantChatRoomScreen(
+                chatId: match.sessionId,
+                otherUserId: match.otherUserId,
+                name: match.otherUserName,
+                mode: widget.mode,
+              ),
       ),
     );
 
@@ -164,6 +194,9 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
     _navigating = false;
 
     if (shouldSearchAgain == true) {
+      _searchCancelled = false;
+      _searchInProgress = false;
+
       setState(() {
         _status = 'Looking for someone new...';
       });
@@ -180,6 +213,9 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
   }
 
   Future<void> _cancelSearch() async {
+    if (_searchCancelled) return;
+
+    _searchCancelled = true;
     _searchTimer?.cancel();
     _heartbeatTimer?.cancel();
     await _matchSubscription?.cancel();
@@ -211,104 +247,192 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: background,
+        backgroundColor: ZenyaColors.background,
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             child: Column(
               children: [
                 Row(
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Finding your chat',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 27,
-                          fontWeight: FontWeight.w900,
-                        ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Finding your spark',
+                            style: TextStyle(
+                              color: ZenyaColors.textPrimary,
+                              fontSize: 27,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.8,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.mode == 'video'
+                                ? 'Video matching'
+                                : 'Live matching',
+                            style: const TextStyle(
+                              color: ZenyaColors.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     TextButton(
                       onPressed: _cancelSearch,
+                      style: TextButton.styleFrom(
+                        foregroundColor: ZenyaColors.primary,
+                      ),
                       child: const Text(
                         'Cancel',
-                        style: TextStyle(
-                          color: primary,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Zenya is checking active live users against your selected preferences.',
-                  style: TextStyle(color: muted, height: 1.5),
                 ),
                 const Spacer(),
                 AnimatedBuilder(
                   animation: _animationController,
                   builder: (context, child) {
-                    return Transform.rotate(
-                      angle: _animationController.value * 6.283185307179586,
-                      child: child,
+                    final progress = _animationController.value;
+
+                    return Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Transform.scale(
+                          scale: 0.90 + (progress * 0.22),
+                          child: Opacity(
+                            opacity: 1 - progress,
+                            child: Container(
+                              width: 190,
+                              height: 190,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: ZenyaColors.primary,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Transform.scale(
+                          scale: 0.82 + (progress * 0.16),
+                          child: Opacity(
+                            opacity: (1 - progress) * 0.65,
+                            child: Container(
+                              width: 160,
+                              height: 160,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: ZenyaColors.primary.withValues(
+                                  alpha: 0.07,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: 118,
+                          height: 118,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: ZenyaColors.surface,
+                            border: Border.all(
+                              color: ZenyaColors.primary.withValues(
+                                alpha: 0.20,
+                              ),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: ZenyaColors.primary.withValues(
+                                  alpha: 0.14,
+                                ),
+                                blurRadius: 32,
+                                offset: const Offset(0, 12),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.bolt_rounded,
+                            color: ZenyaColors.primary,
+                            size: 52,
+                          ),
+                        ),
+                      ],
                     );
                   },
-                  child: Container(
-                    width: 154,
-                    height: 154,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: primary, width: 4),
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.favorite_rounded,
-                        color: primary,
-                        size: 55,
-                      ),
+                ),
+                const SizedBox(height: 48),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: Text(
+                    _status,
+                    key: ValueKey(_status),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: ZenyaColors.textPrimary,
+                      fontSize: 23,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
                     ),
                   ),
                 ),
-                const SizedBox(height: 40),
-                Text(
-                  _status,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 Text(
                   _starting
-                      ? 'Preparing your live profile'
-                      : 'Stay here while we find another active user',
+                      ? 'Getting your live profile ready'
+                      : 'We are checking active people who match your vibe',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: muted, height: 1.5),
+                  style: const TextStyle(
+                    color: ZenyaColors.textSecondary,
+                    height: 1.5,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 const Spacer(),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: card,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: border),
+                    color: ZenyaColors.surface,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: ZenyaColors.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: ZenyaColors.textPrimary.withValues(alpha: 0.035),
+                        blurRadius: 22,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Searching with',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                        ),
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.tune_rounded,
+                            color: ZenyaColors.primary,
+                            size: 18,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Your live search',
+                            style: TextStyle(
+                              color: ZenyaColors.textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 15),
                       _FilterLine(
                         label: 'Gender',
                         value: widget.selectedGenders.isEmpty
@@ -335,7 +459,8 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                       ),
                       _FilterLine(
                         label: 'Age',
-                        value: '${widget.ageMin} - ${widget.ageMax}',
+                        value: '${widget.ageMin} – ${widget.ageMax}',
+                        showDivider: false,
                       ),
                     ],
                   ),
@@ -350,23 +475,53 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
 }
 
 class _FilterLine extends StatelessWidget {
-  const _FilterLine({required this.label, required this.value});
+  const _FilterLine({
+    required this.label,
+    required this.value,
+    this.showDivider = true,
+  });
 
   final String label;
   final String value;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
-      child: Text(
-        '$label: $value',
-        style: const TextStyle(
-          color: ZenyaColors.textMuted,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 82,
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: ZenyaColors.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                    color: ZenyaColors.textPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+        if (showDivider) const Divider(height: 1, color: ZenyaColors.border),
+      ],
     );
   }
 }

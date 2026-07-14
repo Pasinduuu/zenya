@@ -140,9 +140,5 @@ class RegistrationOptions {
     'Pisces',
   ];
 
-  static const documentTypes = [
-    'National ID',
-    'Passport',
-    'Driver Licence',
-  ];
+  static const documentTypes = ['National ID', 'Passport', 'Driver Licence'];
 }

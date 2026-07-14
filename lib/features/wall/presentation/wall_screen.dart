@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/theme/zenya_theme.dart';
+import '../../profile/presentation/public_profile_screen.dart';
 
 class WallScreen extends StatefulWidget {
   const WallScreen({super.key});
@@ -23,288 +23,140 @@ class _WallScreenState extends State<WallScreen> {
   final ImagePicker _picker = ImagePicker();
 
   final TextEditingController _postController = TextEditingController();
-  final TextEditingController _commentController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _feedSubscription;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _commentSubscription;
-
-  Map<String, dynamic>? _profile;
-
-  List<Map<String, dynamic>> _posts = <Map<String, dynamic>>[];
-  List<Map<String, dynamic>> _comments = <Map<String, dynamic>>[];
-
-  bool _loading = true;
-  bool _posting = false;
-  bool _commenting = false;
-
+  Map<String, dynamic>? _myProfile;
   File? _selectedImage;
-  Map<String, dynamic>? _selectedPost;
+
+  bool _posting = false;
+  String _searchQuery = '';
+
+  String get _uid => _auth.currentUser?.uid ?? '';
 
   @override
   void initState() {
     super.initState();
-
-    _loadProfile();
-    _listenToFeed();
+    _loadMyProfile();
   }
 
   @override
   void dispose() {
-    _feedSubscription?.cancel();
-    _commentSubscription?.cancel();
-
     _postController.dispose();
-    _commentController.dispose();
-
+    _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadProfile() async {
-    final String? uid = _auth.currentUser?.uid;
-
-    if (uid == null) {
-      return;
-    }
+  Future<void> _loadMyProfile() async {
+    if (_uid.isEmpty) return;
 
     try {
-      final DocumentSnapshot<Map<String, dynamic>> snapshot = await _db
-          .collection('users')
-          .doc(uid)
-          .get();
+      final snapshot = await _db.collection('users').doc(_uid).get();
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted || !snapshot.exists) return;
 
-      if (snapshot.exists) {
-        setState(() {
-          _profile = <String, dynamic>{'id': snapshot.id, ...?snapshot.data()};
-        });
-      }
-    } catch (_) {
-      // Keep the wall usable if profile loading temporarily fails.
-    }
-  }
-
-  void _listenToFeed() {
-    if (mounted) {
       setState(() {
-        _loading = true;
+        _myProfile = <String, dynamic>{'id': snapshot.id, ...?snapshot.data()};
       });
-    }
-
-    final Query<Map<String, dynamic>> query = _db
-        .collection('wallPosts')
-        .orderBy('createdAt', descending: true);
-
-    _feedSubscription = query.snapshots().listen(
-      (QuerySnapshot<Map<String, dynamic>> snapshot) async {
-        final List<Map<String, dynamic>> loaded = <Map<String, dynamic>>[];
-
-        for (final QueryDocumentSnapshot<Map<String, dynamic>> document
-            in snapshot.docs) {
-          final Map<String, dynamic> postData = document.data();
-
-          Map<String, dynamic> userData = <String, dynamic>{};
-
-          final dynamic userId = postData['userId'] ?? postData['authorId'];
-
-          if (userId != null && userId.toString().trim().isNotEmpty) {
-            try {
-              final DocumentSnapshot<Map<String, dynamic>> userSnapshot =
-                  await _db.collection('users').doc(userId.toString()).get();
-
-              if (userSnapshot.exists) {
-                userData = <String, dynamic>{
-                  'id': userSnapshot.id,
-                  ...?userSnapshot.data(),
-                };
-              }
-            } catch (_) {
-              userData = <String, dynamic>{};
-            }
-          }
-
-          final bool liked = await _hasLikedPost(document.id);
-
-          loaded.add(<String, dynamic>{
-            'id': document.id,
-            ...postData,
-            'user': userData,
-            'liked': liked,
-          });
-        }
-
-        if (!mounted) {
-          return;
-        }
-
-        setState(() {
-          _posts = loaded;
-          _loading = false;
-        });
-      },
-      onError: (Object error) {
-        if (!mounted) {
-          return;
-        }
-
-        setState(() {
-          _loading = false;
-        });
-
-        _showMessage('Unable to load the community wall right now.');
-      },
-    );
-  }
-
-  Future<bool> _hasLikedPost(String postId) async {
-    final String? uid = _auth.currentUser?.uid;
-
-    if (uid == null) {
-      return false;
-    }
-
-    try {
-      final DocumentSnapshot<Map<String, dynamic>> snapshot = await _db
-          .collection('wallPosts')
-          .doc(postId)
-          .collection('likes')
-          .doc(uid)
-          .get();
-
-      return snapshot.exists;
-    } catch (_) {
-      return false;
+    } catch (error) {
+      debugPrint('WALL PROFILE ERROR: $error');
     }
   }
 
-  String _getName(Map<String, dynamic>? user) {
-    final dynamic displayName = user?['displayName'];
+  String _text(dynamic value) => value?.toString().trim() ?? '';
 
-    if (displayName is String && displayName.trim().isNotEmpty) {
-      return displayName.trim();
+  String _name(Map<String, dynamic>? user) {
+    if (user == null) return 'Zenya user';
+
+    for (final value in [
+      user['displayName'],
+      user['fullName'],
+      user['firstName'],
+    ]) {
+      final result = _text(value);
+      if (result.isNotEmpty) return result;
     }
 
-    final dynamic fullName = user?['fullName'];
-
-    if (fullName is String && fullName.trim().isNotEmpty) {
-      return fullName.trim();
-    }
-
-    final dynamic firstName = user?['firstName'];
-
-    if (firstName is String && firstName.trim().isNotEmpty) {
-      return firstName.trim();
-    }
-
-    return 'User';
+    return 'Zenya user';
   }
 
-  String _getInitial(Map<String, dynamic>? user) {
-    final String name = _getName(user);
+  String _photo(Map<String, dynamic>? user) {
+    if (user == null) return '';
 
-    if (name.trim().isEmpty) {
-      return 'U';
+    for (final value in [
+      user['mainPhotoUrl'],
+      user['photoUrl'],
+      user['profilePhotoUrl'],
+    ]) {
+      final result = _text(value);
+      if (result.isNotEmpty) return result;
     }
 
-    return name.trim().substring(0, 1).toUpperCase();
-  }
+    final photos = user['photos'];
 
-  String _getUserPhoto(Map<String, dynamic>? user) {
-    final dynamic mainPhotoUrl = user?['mainPhotoUrl'];
+    if (photos is Iterable && photos.isNotEmpty) {
+      final first = photos.first;
 
-    if (mainPhotoUrl is String && mainPhotoUrl.trim().isNotEmpty) {
-      return mainPhotoUrl.trim();
-    }
+      if (first is String) return first;
 
-    final dynamic photoUrl = user?['photoUrl'];
-
-    if (photoUrl is String && photoUrl.trim().isNotEmpty) {
-      return photoUrl.trim();
-    }
-
-    final dynamic photos = user?['photos'];
-
-    if (photos is List && photos.isNotEmpty) {
-      final dynamic firstPhoto = photos.first;
-
-      if (firstPhoto is String && firstPhoto.trim().isNotEmpty) {
-        return firstPhoto.trim();
-      }
-
-      if (firstPhoto is Map) {
-        final dynamic nestedPhotoUrl = firstPhoto['photoUrl'];
-
-        if (nestedPhotoUrl is String && nestedPhotoUrl.trim().isNotEmpty) {
-          return nestedPhotoUrl.trim();
-        }
-
-        final dynamic nestedUrl = firstPhoto['url'];
-
-        if (nestedUrl is String && nestedUrl.trim().isNotEmpty) {
-          return nestedUrl.trim();
-        }
+      if (first is Map) {
+        return _text(
+          first['photoUrl'] ??
+              first['url'] ??
+              first['downloadUrl'] ??
+              first['uri'],
+        );
       }
     }
 
     return '';
   }
 
-  bool _isVerified(Map<String, dynamic>? user) {
-    return user?['verified'] == true || user?['isVerified'] == true;
+  String _initial(Map<String, dynamic>? user) {
+    final name = _name(user);
+    return name.isEmpty ? 'Z' : name[0].toUpperCase();
   }
 
-  String _timeAgo(dynamic timestamp) {
+  bool _verified(Map<String, dynamic>? user) {
+    return user?['verified'] == true ||
+        user?['isVerified'] == true ||
+        user?['idVerificationCompleted'] == true ||
+        _text(user?['verificationStatus']).toLowerCase() == 'approved';
+  }
+
+  String _timeAgo(dynamic value) {
     DateTime? date;
 
-    if (timestamp is Timestamp) {
-      date = timestamp.toDate();
-    } else if (timestamp is DateTime) {
-      date = timestamp;
+    if (value is Timestamp) {
+      date = value.toDate();
+    } else if (value is DateTime) {
+      date = value;
     }
 
-    if (date == null) {
-      return 'Just now';
-    }
+    if (date == null) return 'Just now';
 
-    final Duration difference = DateTime.now().difference(date);
+    final difference = DateTime.now().difference(date);
 
-    if (difference.inSeconds < 60) {
-      return 'Just now';
-    }
+    if (difference.inMinutes < 1) return 'Just now';
+    if (difference.inMinutes < 60) return '${difference.inMinutes}m';
+    if (difference.inHours < 24) return '${difference.inHours}h';
+    if (difference.inDays < 7) return '${difference.inDays}d';
 
-    if (difference.inMinutes < 60) {
-      return '${difference.inMinutes}m';
-    }
-
-    if (difference.inHours < 24) {
-      return '${difference.inHours}h';
-    }
-
-    if (difference.inDays < 7) {
-      return '${difference.inDays}d';
-    }
-
-    final int weeks = (difference.inDays / 7).floor();
-
-    return '${weeks}w';
+    return '${(difference.inDays / 7).floor()}w';
   }
 
-  void _showMessage(String message) {
-    if (!mounted) {
-      return;
-    }
+  void _message(String message) {
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          backgroundColor: ZenyaColors.card,
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: ZenyaColors.text,
           content: Text(
             message,
             style: const TextStyle(
-              color: Colors.white,
+              color: ZenyaColors.background,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -312,102 +164,92 @@ class _WallScreenState extends State<WallScreen> {
       );
   }
 
-  Future<void> _pickImage({bool openComposer = true}) async {
+  Future<void> _openProfile(String userId) async {
+    if (userId.isEmpty) return;
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PublicProfileScreen(userId: userId)),
+    );
+  }
+
+  Future<void> _pickImage({required StateSetter setModalState}) async {
     try {
-      final XFile? image = await _picker.pickImage(
+      final image = await _picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 82,
       );
 
-      if (image == null || !mounted) {
-        return;
-      }
+      if (image == null || !mounted) return;
 
       setState(() {
         _selectedImage = File(image.path);
       });
 
-      if (openComposer) {
-        _openPostSheet();
-      }
-    } catch (_) {
-      _showMessage('Unable to open your photo library.');
+      setModalState(() {});
+    } catch (error) {
+      _message('Unable to open your photo library.');
     }
   }
 
-  Future<String> _uploadPostImage({
-    required String uid,
+  Future<String> _uploadImage({
     required String postId,
     required File file,
   }) async {
-    final String extension = file.path.toLowerCase().endsWith('.png')
-        ? 'png'
-        : 'jpg';
+    final extension = file.path.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
 
-    final Reference reference = _storage.ref(
-      'wallPosts/$uid/$postId/post_image.$extension',
+    final reference = _storage.ref(
+      'wallPosts/$_uid/$postId/post_image.$extension',
     );
 
-    final UploadTask task = reference.putFile(file);
-
-    await task;
+    await reference.putFile(file);
 
     return reference.getDownloadURL();
   }
 
   Future<void> _createPost() async {
-    final String? uid = _auth.currentUser?.uid;
-    final String caption = _postController.text.trim();
+    final caption = _postController.text.trim();
 
-    if (uid == null) {
-      _showMessage('Please sign in again.');
+    if (_uid.isEmpty) {
+      _message('Please sign in again.');
       return;
     }
 
     if (caption.isEmpty && _selectedImage == null) {
-      _showMessage('Write something or upload a photo.');
+      _message('Write something or add a photo.');
       return;
     }
 
     if (_selectedImage != null && caption.isEmpty) {
-      _showMessage('Please add a caption for your photo.');
+      _message('Please add a caption for your photo.');
       return;
     }
 
-    setState(() {
-      _posting = true;
-    });
+    setState(() => _posting = true);
 
     try {
-      final DocumentReference<Map<String, dynamic>> postReference = _db
-          .collection('wallPosts')
-          .doc();
+      final postReference = _db.collection('wallPosts').doc();
 
-      String imageUrl = '';
+      var imageUrl = '';
 
       if (_selectedImage != null) {
-        imageUrl = await _uploadPostImage(
-          uid: uid,
+        imageUrl = await _uploadImage(
           postId: postReference.id,
           file: _selectedImage!,
         );
       }
 
-      final String displayName = _getName(_profile);
-      final String authorPhotoUrl = _getUserPhoto(_profile);
-
       await postReference.set(<String, dynamic>{
         'postId': postReference.id,
-        'userId': uid,
-        'authorId': uid,
-        'authorDisplayName': displayName,
-        'authorPhotoUrl': authorPhotoUrl,
+        'userId': _uid,
+        'authorId': _uid,
+        'authorDisplayName': _name(_myProfile),
+        'authorPhotoUrl': _photo(_myProfile),
         'content': caption,
         'caption': caption,
         'imageUrl': imageUrl,
-        'images': imageUrl.isNotEmpty ? <String>[imageUrl] : <String>[],
-        'type': imageUrl.isNotEmpty ? 'photo' : 'text',
-        'postType': imageUrl.isNotEmpty ? 'image' : 'text',
+        'images': imageUrl.isEmpty ? <String>[] : <String>[imageUrl],
+        'type': imageUrl.isEmpty ? 'text' : 'photo',
+        'postType': imageUrl.isEmpty ? 'text' : 'image',
         'likeCount': 0,
         'commentCount': 0,
         'shareCount': 0,
@@ -417,245 +259,44 @@ class _WallScreenState extends State<WallScreen> {
 
       _postController.clear();
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       setState(() {
         _selectedImage = null;
       });
 
       Navigator.of(context).pop();
-
-      _showMessage('Your post is live.');
-    } catch (error) {
-      _showMessage(
-        'Post failed. Please check Firebase Storage and Firestore rules.',
-      );
+      _message('Your post is live.');
+    } catch (error, stackTrace) {
+      debugPrint('WALL CREATE ERROR: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _message('Unable to publish the post.');
     } finally {
       if (mounted) {
-        setState(() {
-          _posting = false;
-        });
+        setState(() => _posting = false);
       }
     }
   }
 
-  Future<void> _toggleLike(Map<String, dynamic> post) async {
-    final String? uid = _auth.currentUser?.uid;
-
-    if (uid == null) {
-      return;
-    }
-
-    final String postId = post['id'].toString();
-
-    final DocumentReference<Map<String, dynamic>> postReference = _db
-        .collection('wallPosts')
-        .doc(postId);
-
-    final DocumentReference<Map<String, dynamic>> likeReference = postReference
-        .collection('likes')
-        .doc(uid);
-
-    final bool liked = post['liked'] == true;
-
-    final int index = _posts.indexWhere(
-      (Map<String, dynamic> item) => item['id'] == postId,
-    );
-
-    if (index != -1) {
-      setState(() {
-        final int currentLikeCount =
-            (_posts[index]['likeCount'] as num?)?.toInt() ?? 0;
-
-        _posts[index] = <String, dynamic>{
-          ..._posts[index],
-          'liked': !liked,
-          'likeCount': liked
-              ? (currentLikeCount - 1).clamp(0, 999999999)
-              : currentLikeCount + 1,
-        };
-      });
-    }
-
-    try {
-      if (liked) {
-        await likeReference.delete();
-
-        await postReference.update(<String, dynamic>{
-          'likeCount': FieldValue.increment(-1),
-        });
-      } else {
-        await likeReference.set(<String, dynamic>{
-          'userId': uid,
-          'postId': postId,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-
-        await postReference.update(<String, dynamic>{
-          'likeCount': FieldValue.increment(1),
-        });
-      }
-    } catch (_) {
-      _showMessage('Unable to update the like.');
-
-      if (index != -1 && mounted) {
-        setState(() {
-          final int currentLikeCount =
-              (_posts[index]['likeCount'] as num?)?.toInt() ?? 0;
-
-          _posts[index] = <String, dynamic>{
-            ..._posts[index],
-            'liked': liked,
-            'likeCount': liked
-                ? currentLikeCount + 1
-                : (currentLikeCount - 1).clamp(0, 999999999),
-          };
-        });
-      }
-    }
-  }
-
-  void _openComments(Map<String, dynamic> post) {
-    setState(() {
-      _selectedPost = post;
-      _comments = <Map<String, dynamic>>[];
-    });
-
-    _commentSubscription?.cancel();
-
-    final String postId = post['id'].toString();
-
-    _commentSubscription = _db
-        .collection('wallPosts')
-        .doc(postId)
-        .collection('comments')
-        .orderBy('createdAt', descending: false)
-        .snapshots()
-        .listen((QuerySnapshot<Map<String, dynamic>> snapshot) async {
-          final List<Map<String, dynamic>> loaded = <Map<String, dynamic>>[];
-
-          for (final QueryDocumentSnapshot<Map<String, dynamic>> document
-              in snapshot.docs) {
-            final Map<String, dynamic> data = document.data();
-
-            Map<String, dynamic> userData = <String, dynamic>{};
-
-            final dynamic userId = data['userId'] ?? data['authorId'];
-
-            if (userId != null && userId.toString().trim().isNotEmpty) {
-              try {
-                final DocumentSnapshot<Map<String, dynamic>> userSnapshot =
-                    await _db.collection('users').doc(userId.toString()).get();
-
-                if (userSnapshot.exists) {
-                  userData = <String, dynamic>{
-                    'id': userSnapshot.id,
-                    ...?userSnapshot.data(),
-                  };
-                }
-              } catch (_) {
-                userData = <String, dynamic>{};
-              }
-            }
-
-            loaded.add(<String, dynamic>{
-              'id': document.id,
-              ...data,
-              'user': userData,
-            });
-          }
-
-          if (!mounted) {
-            return;
-          }
-
-          setState(() {
-            _comments = loaded;
-          });
-        });
-
-    _openCommentsSheet();
-  }
-
-  Future<void> _addComment() async {
-    final String? uid = _auth.currentUser?.uid;
-    final String? postId = _selectedPost?['id']?.toString();
-    final String text = _commentController.text.trim();
-
-    if (uid == null || postId == null || text.isEmpty) {
-      return;
-    }
-
-    setState(() {
-      _commenting = true;
-    });
-
-    try {
-      final DocumentReference<Map<String, dynamic>> commentReference = _db
-          .collection('wallPosts')
-          .doc(postId)
-          .collection('comments')
-          .doc();
-
-      await commentReference.set(<String, dynamic>{
-        'commentId': commentReference.id,
-        'postId': postId,
-        'userId': uid,
-        'authorId': uid,
-        'authorDisplayName': _getName(_profile),
-        'authorPhotoUrl': _getUserPhoto(_profile),
-        'text': text,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-
-      await _db.collection('wallPosts').doc(postId).update(<String, dynamic>{
-        'commentCount': FieldValue.increment(1),
-      });
-
-      _commentController.clear();
-    } catch (_) {
-      _showMessage('Unable to post your comment.');
-    } finally {
-      if (mounted) {
-        setState(() {
-          _commenting = false;
-        });
-      }
-    }
-  }
-
-  void _clearComposer() {
-    _postController.clear();
-
-    if (mounted) {
-      setState(() {
-        _selectedImage = null;
-      });
-    }
-  }
-
-  void _openPostSheet() {
+  void _openComposer({bool pickPhoto = false}) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (BuildContext sheetContext) {
+      builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (BuildContext context, StateSetter modalSetState) {
-            return Padding(
+          builder: (context, setModalState) {
+            return AnimatedPadding(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: Container(
                 decoration: const BoxDecoration(
                   color: ZenyaColors.background,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(ZenyaRadius.xl),
-                  ),
-                  border: Border(top: BorderSide(color: ZenyaColors.border)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                 child: SafeArea(
@@ -663,83 +304,67 @@ class _WallScreenState extends State<WallScreen> {
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
+                      children: [
                         Container(
                           width: 42,
                           height: 4,
                           decoration: BoxDecoration(
                             color: ZenyaColors.border,
-                            borderRadius: BorderRadius.circular(100),
+                            borderRadius: BorderRadius.circular(99),
                           ),
                         ),
                         const SizedBox(height: 18),
                         Row(
-                          children: <Widget>[
+                          children: [
                             Expanded(
                               child: Text(
                                 _selectedImage == null
                                     ? 'Create post'
                                     : 'Create photo post',
                                 style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 21,
+                                  color: ZenyaColors.text,
+                                  fontSize: 23,
                                   fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
                                 ),
                               ),
                             ),
                             IconButton(
-                              onPressed: () {
-                                _clearComposer();
-                                Navigator.of(sheetContext).pop();
-                              },
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                              ),
+                              onPressed: () => Navigator.pop(sheetContext),
+                              icon: const Icon(Icons.close_rounded),
                             ),
                           ],
                         ),
                         const SizedBox(height: 14),
                         TextField(
                           controller: _postController,
-                          minLines: 4,
-                          maxLines: 8,
+                          autofocus: !pickPhoto,
+                          minLines: 3,
+                          maxLines: 7,
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: ZenyaColors.text,
                             fontSize: 16,
-                            height: 1.4,
                           ),
                           decoration: InputDecoration(
-                            filled: true,
-                            fillColor: ZenyaColors.surface,
-                            hintText: _selectedImage == null
-                                ? 'Share something with the community...'
-                                : 'Add a caption for your photo...',
+                            hintText: 'What’s on your mind?',
                             hintStyle: const TextStyle(
                               color: ZenyaColors.textMuted,
-                              fontWeight: FontWeight.w600,
                             ),
+                            filled: true,
+                            fillColor: ZenyaColors.surface,
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                ZenyaRadius.large,
-                              ),
+                              borderRadius: BorderRadius.circular(22),
                               borderSide: const BorderSide(
                                 color: ZenyaColors.border,
                               ),
                             ),
                             enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                ZenyaRadius.large,
-                              ),
+                              borderRadius: BorderRadius.circular(22),
                               borderSide: const BorderSide(
                                 color: ZenyaColors.border,
                               ),
                             ),
                             focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(
-                                ZenyaRadius.large,
-                              ),
+                              borderRadius: BorderRadius.circular(22),
                               borderSide: const BorderSide(
                                 color: ZenyaColors.primary,
                                 width: 1.5,
@@ -749,126 +374,62 @@ class _WallScreenState extends State<WallScreen> {
                         ),
                         const SizedBox(height: 14),
                         if (_selectedImage != null)
-                          Column(
-                            children: <Widget>[
-                              Stack(
-                                children: <Widget>[
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      ZenyaRadius.large,
-                                    ),
-                                    child: Image.file(
-                                      _selectedImage!,
-                                      height: 300,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                  Positioned(
-                                    top: 10,
-                                    right: 10,
-                                    child: Material(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.72,
-                                      ),
-                                      shape: const CircleBorder(),
-                                      child: IconButton(
-                                        onPressed: () {
-                                          setState(() {
-                                            _selectedImage = null;
-                                          });
-
-                                          modalSetState(() {});
-                                        },
-                                        icon: const Icon(
-                                          Icons.close_rounded,
-                                          color: Colors.white,
-                                        ),
-                                      ),
+                          Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(22),
+                                child: Image.file(
+                                  _selectedImage!,
+                                  width: double.infinity,
+                                  height: 280,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                              Positioned(
+                                top: 8,
+                                right: 8,
+                                child: Material(
+                                  color: Colors.black.withValues(alpha: 0.65),
+                                  shape: const CircleBorder(),
+                                  child: IconButton(
+                                    onPressed: () {
+                                      setState(() => _selectedImage = null);
+                                      setModalState(() {});
+                                    },
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      color: Colors.white,
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
                             ],
                           )
                         else
-                          InkWell(
-                            borderRadius: BorderRadius.circular(
-                              ZenyaRadius.large,
-                            ),
-                            onTap: () async {
-                              await _pickImage(openComposer: false);
-
-                              modalSetState(() {});
-                            },
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 24),
-                              decoration: BoxDecoration(
-                                color: ZenyaColors.surface,
-                                borderRadius: BorderRadius.circular(
-                                  ZenyaRadius.large,
-                                ),
-                                border: Border.all(color: ZenyaColors.border),
-                              ),
-                              child: const Column(
-                                children: <Widget>[
-                                  Icon(
-                                    Icons.add_photo_alternate_rounded,
-                                    color: ZenyaColors.primary,
-                                    size: 34,
-                                  ),
-                                  SizedBox(height: 9),
-                                  Text(
-                                    'Add a photo',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  SizedBox(height: 4),
-                                  Text(
-                                    'Photo posts require a caption',
-                                    style: TextStyle(
-                                      color: ZenyaColors.textMuted,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          OutlinedButton.icon(
+                            onPressed: () =>
+                                _pickImage(setModalState: setModalState),
+                            icon: const Icon(Icons.add_photo_alternate_rounded),
+                            label: const Text('Add photo'),
                           ),
                         const SizedBox(height: 18),
                         SizedBox(
                           width: double.infinity,
                           height: 54,
-                          child: ElevatedButton(
+                          child: FilledButton(
                             onPressed: _posting ? null : _createPost,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: ZenyaColors.primary,
-                              foregroundColor: Colors.black,
-                              disabledBackgroundColor: ZenyaColors.border,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  ZenyaRadius.medium,
-                                ),
-                              ),
-                            ),
                             child: _posting
                                 ? const SizedBox(
                                     width: 22,
                                     height: 22,
                                     child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      color: ZenyaColors.background,
+                                      strokeWidth: 2,
+                                      color: Colors.white,
                                     ),
                                   )
                                 : const Text(
                                     'Post',
                                     style: TextStyle(
-                                      fontSize: 15,
                                       fontWeight: FontWeight.w900,
                                     ),
                                   ),
@@ -884,271 +445,244 @@ class _WallScreenState extends State<WallScreen> {
         );
       },
     ).whenComplete(() {
-      if (!_posting) {
-        _clearComposer();
+      if (!_posting && mounted) {
+        setState(() => _selectedImage = null);
+        _postController.clear();
       }
     });
+
+    if (pickPhoto) {
+      Future<void>.delayed(const Duration(milliseconds: 250), () async {
+        if (!mounted) return;
+
+        final image = await _picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 82,
+        );
+
+        if (image == null || !mounted) return;
+
+        setState(() => _selectedImage = File(image.path));
+      });
+    }
   }
 
-  void _openCommentsSheet() {
+  void _openSearch() {
+    _searchController.text = _searchQuery;
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext sheetContext) {
-        return StatefulBuilder(
-          builder: (BuildContext context, StateSetter modalSetState) {
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.84,
-              decoration: const BoxDecoration(
-                color: ZenyaColors.background,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(ZenyaRadius.xl),
-                ),
-                border: Border(top: BorderSide(color: ZenyaColors.border)),
-              ),
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  children: <Widget>[
-                    Container(
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: ZenyaColors.border,
-                        borderRadius: BorderRadius.circular(100),
+      backgroundColor: ZenyaColors.background,
+      builder: (context) {
+        return AnimatedPadding(
+          duration: const Duration(milliseconds: 180),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Search wall',
+                        style: TextStyle(
+                          color: ZenyaColors.text,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: <Widget>[
-                        const Expanded(
-                          child: Text(
-                            'Comments',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () {
-                            _commentSubscription?.cancel();
-
-                            setState(() {
-                              _selectedPost = null;
-                              _comments = <Map<String, dynamic>>[];
-                            });
-
-                            Navigator.of(sheetContext).pop();
-                          },
-                          icon: const Icon(
-                            Icons.close_rounded,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Expanded(
-                      child: _comments.isEmpty
-                          ? const Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Icon(
-                                    Icons.chat_bubble_outline_rounded,
-                                    color: ZenyaColors.textMuted,
-                                    size: 42,
-                                  ),
-                                  SizedBox(height: 12),
-                                  Text(
-                                    'No comments yet',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  SizedBox(height: 5),
-                                  Text(
-                                    'Start the conversation.',
-                                    style: TextStyle(
-                                      color: ZenyaColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              itemCount: _comments.length,
-                              itemBuilder: (BuildContext context, int index) {
-                                return _CommentItem(
-                                  comment: _comments[index],
-                                  getName: _getName,
-                                  getUserPhoto: _getUserPhoto,
-                                  isVerified: _isVerified,
-                                );
-                              },
-                            ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: TextField(
-                            controller: _commentController,
-                            style: const TextStyle(color: Colors.white),
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: ZenyaColors.surface,
-                              hintText: 'Write a comment...',
-                              hintStyle: const TextStyle(
-                                color: ZenyaColors.textMuted,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(
-                                  ZenyaRadius.medium,
-                                ),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        SizedBox(
-                          width: 54,
-                          height: 54,
-                          child: ElevatedButton(
-                            onPressed: _commenting ? null : _addComment,
-                            style: ElevatedButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              backgroundColor: ZenyaColors.primary,
-                              foregroundColor: Colors.black,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  ZenyaRadius.medium,
-                                ),
-                              ),
-                            ),
-                            child: _commenting
-                                ? const SizedBox(
-                                    width: 19,
-                                    height: 19,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: ZenyaColors.background,
-                                    ),
-                                  )
-                                : const Icon(Icons.arrow_upward_rounded),
-                          ),
-                        ),
-                      ],
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
                     ),
                   ],
                 ),
-              ),
-            );
-          },
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  style: const TextStyle(color: ZenyaColors.text),
+                  decoration: InputDecoration(
+                    hintText: 'Search by username or post text',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value.trim().toLowerCase();
+                    });
+                  },
+                  onSubmitted: (_) => Navigator.pop(context),
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
   }
 
-  Future<void> _refresh() async {
-    await _loadProfile();
+  bool _matchesSearch(Map<String, dynamic> post) {
+    if (_searchQuery.isEmpty) return true;
+
+    final text = [
+      post['authorDisplayName'],
+      post['caption'],
+      post['content'],
+      post['sharedByDisplayName'],
+      post['originalAuthorDisplayName'],
+    ].map(_text).join(' ').toLowerCase();
+
+    return text.contains(_searchQuery);
   }
 
   @override
   Widget build(BuildContext context) {
-    final String myPhoto = _getUserPhoto(_profile);
-
-    if (_loading) {
-      return const Scaffold(
-        backgroundColor: ZenyaColors.background,
-        body: Center(
-          child: CircularProgressIndicator(color: ZenyaColors.primary),
-        ),
-      );
-    }
+    final feed = _db
+        .collection('wallPosts')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
 
     return Scaffold(
       backgroundColor: ZenyaColors.background,
       floatingActionButton: FloatingActionButton(
+        heroTag: 'wall_create_post',
         backgroundColor: ZenyaColors.primary,
-        foregroundColor: Colors.black,
-        elevation: 8,
-        onPressed: _openPostSheet,
-        child: const Icon(Icons.add_rounded, size: 32),
+        foregroundColor: Colors.white,
+        onPressed: _openComposer,
+        child: const Icon(Icons.add_rounded, size: 31),
       ),
       body: SafeArea(
         child: Column(
-          children: <Widget>[
-            _Header(
-              onSearchTap: () {
-                _showMessage('Wall search is coming soon.');
-              },
-              onNotificationTap: () {
-                _showMessage('Notifications are coming soon.');
+          children: [
+            _WallHeader(
+              onSearch: _openSearch,
+              onNotifications: () {
+                _message('Notifications are coming next.');
               },
             ),
             Expanded(
-              child: RefreshIndicator(
-                color: ZenyaColors.primary,
-                backgroundColor: ZenyaColors.card,
-                onRefresh: _refresh,
-                child: ListView.builder(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 110),
-                  itemCount: _posts.length + 1,
-                  itemBuilder: (BuildContext context, int index) {
-                    if (index == 0) {
-                      return Column(
-                        children: <Widget>[
-                          _CreatePostCard(
-                            myPhoto: myPhoto,
-                            initial: _getInitial(_profile),
-                            onTap: _openPostSheet,
-                          ),
-                          _QuickRow(
-                            onPhoto: () {
-                              _pickImage(openComposer: true);
-                            },
-                            onThread: _openPostSheet,
-                            onDate: () {
-                              _showMessage('Date posts are coming soon.');
-                            },
-                          ),
-                          if (_posts.isEmpty) const _EmptyWall(),
-                        ],
-                      );
-                    }
-
-                    final Map<String, dynamic> post = _posts[index - 1];
-
-                    return _PostCard(
-                      post: post,
-                      getName: _getName,
-                      getInitial: _getInitial,
-                      getUserPhoto: _getUserPhoto,
-                      isVerified: _isVerified,
-                      timeAgo: _timeAgo,
-                      onLike: () {
-                        _toggleLike(post);
-                      },
-                      onComment: () {
-                        _openComments(post);
-                      },
-                      onShare: () {
-                        _showMessage('Sharing is coming soon.');
-                      },
+              child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: feed,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Center(
+                      child: Text(
+                        'Unable to load the wall.',
+                        style: TextStyle(color: ZenyaColors.text),
+                      ),
                     );
-                  },
-                ),
+                  }
+
+                  if (!snapshot.hasData) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: ZenyaColors.primary,
+                      ),
+                    );
+                  }
+
+                  final posts = snapshot.data!.docs
+                      .map(
+                        (document) => <String, dynamic>{
+                          'id': document.id,
+                          ...document.data(),
+                        },
+                      )
+                      .where(_matchesSearch)
+                      .toList();
+
+                  return ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 116),
+                    itemCount: posts.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return Column(
+                          children: [
+                            _CreatePostCard(
+                              photoUrl: _photo(_myProfile),
+                              initial: _initial(_myProfile),
+                              onTap: _openComposer,
+                            ),
+                            const SizedBox(height: 12),
+                            _QuickActions(
+                              onPhoto: () => _openComposer(pickPhoto: true),
+                              onThread: _openComposer,
+                            ),
+                            if (_searchQuery.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Results for “$_searchQuery”',
+                                      style: const TextStyle(
+                                        color: ZenyaColors.textMuted,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () {
+                                      setState(() => _searchQuery = '');
+                                    },
+                                    child: const Text('Clear'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            if (posts.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 70),
+                                child: Text(
+                                  'No posts found.',
+                                  style: TextStyle(
+                                    color: ZenyaColors.textMuted,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      }
+
+                      final post = posts[index - 1];
+
+                      return _SocialPostCard(
+                        key: ValueKey(post['id']),
+                        post: post,
+                        currentUserId: _uid,
+                        currentUserProfile: _myProfile,
+                        db: _db,
+                        name: _name,
+                        photo: _photo,
+                        initial: _initial,
+                        verified: _verified,
+                        timeAgo: _timeAgo,
+                        onMessage: _message,
+                        onOpenProfile: _openProfile,
+                      );
+                    },
+                  );
+                },
               ),
             ),
           ],
@@ -1158,53 +692,893 @@ class _WallScreenState extends State<WallScreen> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.onSearchTap, required this.onNotificationTap});
+class _SocialPostCard extends StatefulWidget {
+  const _SocialPostCard({
+    super.key,
+    required this.post,
+    required this.currentUserId,
+    required this.currentUserProfile,
+    required this.db,
+    required this.name,
+    required this.photo,
+    required this.initial,
+    required this.verified,
+    required this.timeAgo,
+    required this.onMessage,
+    required this.onOpenProfile,
+  });
 
-  final VoidCallback onSearchTap;
-  final VoidCallback onNotificationTap;
+  final Map<String, dynamic> post;
+  final String currentUserId;
+  final Map<String, dynamic>? currentUserProfile;
+  final FirebaseFirestore db;
+
+  final String Function(Map<String, dynamic>? user) name;
+  final String Function(Map<String, dynamic>? user) photo;
+  final String Function(Map<String, dynamic>? user) initial;
+  final bool Function(Map<String, dynamic>? user) verified;
+  final String Function(dynamic value) timeAgo;
+
+  final ValueChanged<String> onMessage;
+  final ValueChanged<String> onOpenProfile;
+
+  @override
+  State<_SocialPostCard> createState() => _SocialPostCardState();
+}
+
+class _SocialPostCardState extends State<_SocialPostCard> {
+  bool _likeBusy = false;
+  bool _shareBusy = false;
+
+  String get _postId => widget.post['id'].toString();
+
+  String get _authorId =>
+      (widget.post['userId'] ?? widget.post['authorId'] ?? '').toString();
+
+  Future<Map<String, dynamic>> _loadAuthor() async {
+    if (_authorId.isEmpty) return <String, dynamic>{};
+
+    final snapshot = await widget.db.collection('users').doc(_authorId).get();
+
+    return <String, dynamic>{'id': snapshot.id, ...?snapshot.data()};
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> get _likesStream => widget.db
+      .collection('wallPosts')
+      .doc(_postId)
+      .collection('likes')
+      .snapshots();
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> get _commentsStream => widget.db
+      .collection('wallPosts')
+      .doc(_postId)
+      .collection('comments')
+      .orderBy('createdAt')
+      .snapshots();
+
+  Future<void> _toggleLike() async {
+    if (_likeBusy || widget.currentUserId.isEmpty) return;
+
+    setState(() => _likeBusy = true);
+
+    final postReference = widget.db.collection('wallPosts').doc(_postId);
+
+    final likeReference = postReference
+        .collection('likes')
+        .doc(widget.currentUserId);
+
+    try {
+      await widget.db.runTransaction((transaction) async {
+        final likeSnapshot = await transaction.get(likeReference);
+        final postSnapshot = await transaction.get(postReference);
+
+        if (!postSnapshot.exists) {
+          throw StateError('This post no longer exists.');
+        }
+
+        final currentCount =
+            (postSnapshot.data()?['likeCount'] as num?)?.toInt() ?? 0;
+
+        if (likeSnapshot.exists) {
+          transaction.delete(likeReference);
+
+          transaction.update(postReference, <String, dynamic>{
+            'likeCount': currentCount > 0 ? currentCount - 1 : 0,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        } else {
+          transaction.set(likeReference, <String, dynamic>{
+            'userId': widget.currentUserId,
+            'postId': _postId,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+
+          transaction.update(postReference, <String, dynamic>{
+            'likeCount': currentCount + 1,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      });
+    } catch (error, stackTrace) {
+      debugPrint('WALL LIKE ERROR: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      widget.onMessage('Unable to update the like.');
+    } finally {
+      if (mounted) {
+        setState(() => _likeBusy = false);
+      }
+    }
+  }
+
+  Future<void> _sharePost() async {
+    if (_shareBusy || widget.currentUserId.isEmpty) return;
+
+    setState(() => _shareBusy = true);
+
+    try {
+      final reference = widget.db.collection('wallPosts').doc();
+
+      final originalCaption =
+          (widget.post['caption'] ?? widget.post['content'] ?? '').toString();
+
+      final originalImage = widget.post['imageUrl']?.toString() ?? '';
+
+      await reference.set(<String, dynamic>{
+        'postId': reference.id,
+        'userId': widget.currentUserId,
+        'authorId': widget.currentUserId,
+        'authorDisplayName': widget.name(widget.currentUserProfile),
+        'authorPhotoUrl': widget.photo(widget.currentUserProfile),
+        'type': 'share',
+        'postType': 'share',
+        'sharedPostId': _postId,
+        'originalPostId': _postId,
+        'originalAuthorId': _authorId,
+        'originalAuthorDisplayName':
+            widget.post['authorDisplayName']?.toString() ?? 'Zenya user',
+        'originalAuthorPhotoUrl':
+            widget.post['authorPhotoUrl']?.toString() ?? '',
+        'originalCaption': originalCaption,
+        'originalImageUrl': originalImage,
+        'caption': '',
+        'content': '',
+        'imageUrl': '',
+        'images': <String>[],
+        'likeCount': 0,
+        'commentCount': 0,
+        'shareCount': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      await widget.db.collection('wallPosts').doc(_postId).update({
+        'shareCount': FieldValue.increment(1),
+      });
+
+      widget.onMessage('Post shared to the wall.');
+    } catch (error, stackTrace) {
+      debugPrint('WALL SHARE ERROR: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      widget.onMessage('Unable to share the post.');
+    } finally {
+      if (mounted) {
+        setState(() => _shareBusy = false);
+      }
+    }
+  }
+
+  Future<void> _deletePost() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Delete post?'),
+          content: const Text(
+            'This will permanently remove the post, likes and comments.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final postReference = widget.db.collection('wallPosts').doc(_postId);
+
+      final likes = await postReference.collection('likes').get();
+      final comments = await postReference.collection('comments').get();
+
+      var batch = widget.db.batch();
+      var operations = 0;
+
+      for (final document in [...likes.docs, ...comments.docs]) {
+        batch.delete(document.reference);
+        operations++;
+
+        if (operations >= 400) {
+          await batch.commit();
+          batch = widget.db.batch();
+          operations = 0;
+        }
+      }
+
+      batch.delete(postReference);
+      await batch.commit();
+
+      widget.onMessage('Post deleted.');
+    } catch (error, stackTrace) {
+      debugPrint('WALL DELETE ERROR: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      widget.onMessage('Unable to delete the post.');
+    }
+  }
+
+  void _openComments() {
+    final controller = TextEditingController();
+    var sending = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            Future<void> sendComment() async {
+              final text = controller.text.trim();
+
+              if (text.isEmpty || sending) return;
+
+              setModalState(() => sending = true);
+
+              try {
+                final commentReference = widget.db
+                    .collection('wallPosts')
+                    .doc(_postId)
+                    .collection('comments')
+                    .doc();
+
+                await commentReference.set(<String, dynamic>{
+                  'commentId': commentReference.id,
+                  'postId': _postId,
+                  'userId': widget.currentUserId,
+                  'authorId': widget.currentUserId,
+                  'authorDisplayName': widget.name(widget.currentUserProfile),
+                  'authorPhotoUrl': widget.photo(widget.currentUserProfile),
+                  'text': text,
+                  'createdAt': FieldValue.serverTimestamp(),
+                });
+
+                await widget.db.collection('wallPosts').doc(_postId).update({
+                  'commentCount': FieldValue.increment(1),
+                });
+
+                controller.clear();
+              } catch (error) {
+                widget.onMessage('Unable to post your comment.');
+              } finally {
+                setModalState(() => sending = false);
+              }
+            }
+
+            return AnimatedPadding(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: FractionallySizedBox(
+                heightFactor: 0.84,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: ZenyaColors.background,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(30),
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: ZenyaColors.border,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Comments',
+                                style: TextStyle(
+                                  color: ZenyaColors.text,
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => Navigator.pop(sheetContext),
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                          ],
+                        ),
+                        Expanded(
+                          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                            stream: _commentsStream,
+                            builder: (context, snapshot) {
+                              final comments = snapshot.data?.docs ?? [];
+
+                              if (comments.isEmpty) {
+                                return const Center(
+                                  child: Text(
+                                    'No comments yet.\nStart the conversation.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: ZenyaColors.textMuted,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              return ListView.builder(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
+                                itemCount: comments.length,
+                                itemBuilder: (context, index) {
+                                  final comment = comments[index].data();
+
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _WallAvatar(
+                                          url:
+                                              comment['authorPhotoUrl']
+                                                  ?.toString() ??
+                                              '',
+                                          initial:
+                                              (comment['authorDisplayName']
+                                                          ?.toString() ??
+                                                      'Z')[0]
+                                                  .toUpperCase(),
+                                          size: 38,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Container(
+                                            padding: const EdgeInsets.all(12),
+                                            decoration: BoxDecoration(
+                                              color: ZenyaColors.surfaceSoft,
+                                              borderRadius:
+                                                  BorderRadius.circular(15),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  comment['authorDisplayName']
+                                                          ?.toString() ??
+                                                      'Zenya user',
+                                                  style: const TextStyle(
+                                                    color: ZenyaColors.text,
+                                                    fontWeight: FontWeight.w900,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  comment['text']?.toString() ??
+                                                      '',
+                                                  style: const TextStyle(
+                                                    color: ZenyaColors
+                                                        .textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: controller,
+                                minLines: 1,
+                                maxLines: 4,
+                                style: const TextStyle(color: ZenyaColors.text),
+                                decoration: InputDecoration(
+                                  hintText: 'Write a comment...',
+                                  filled: true,
+                                  fillColor: ZenyaColors.surface,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(18),
+                                    borderSide: const BorderSide(
+                                      color: ZenyaColors.border,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            SizedBox(
+                              width: 52,
+                              height: 52,
+                              child: FilledButton(
+                                onPressed: sending ? null : sendComment,
+                                style: FilledButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                ),
+                                child: sending
+                                    ? const SizedBox(
+                                        width: 19,
+                                        height: 19,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(Icons.arrow_upward_rounded),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(controller.dispose);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 88,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      decoration: const BoxDecoration(
-        color: ZenyaColors.background,
-        border: Border(bottom: BorderSide(color: ZenyaColors.border)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: const BoxDecoration(
-                    color: ZenyaColors.primary,
-                    shape: BoxShape.circle,
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _loadAuthor(),
+      builder: (context, authorSnapshot) {
+        final author = authorSnapshot.data ?? <String, dynamic>{};
+
+        final isOwner =
+            _authorId.isNotEmpty && _authorId == widget.currentUserId;
+
+        final caption = (widget.post['caption'] ?? widget.post['content'] ?? '')
+            .toString()
+            .trim();
+
+        final imageUrl = widget.post['imageUrl']?.toString() ?? '';
+
+        final isShared =
+            widget.post['type'] == 'share' ||
+            widget.post['postType'] == 'share';
+
+        return Container(
+          margin: const EdgeInsets.only(top: 14),
+          decoration: BoxDecoration(
+            color: ZenyaColors.surface,
+            borderRadius: BorderRadius.circular(25),
+            border: Border.all(color: ZenyaColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(15, 14, 8, 12),
+                child: Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () => widget.onOpenProfile(_authorId),
+                      child: _WallAvatar(
+                        url: widget.photo(author),
+                        initial: widget.initial(author),
+                        size: 48,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => widget.onOpenProfile(_authorId),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    widget.name(author),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: ZenyaColors.text,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                                if (widget.verified(author)) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.verified_rounded,
+                                    color: ZenyaColors.primary,
+                                    size: 17,
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              isShared
+                                  ? '${widget.timeAgo(widget.post['createdAt'])} · Shared a post'
+                                  : widget.timeAgo(widget.post['createdAt']),
+                              style: const TextStyle(
+                                color: ZenyaColors.textMuted,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_horiz_rounded),
+                      onSelected: (value) {
+                        if (value == 'delete') {
+                          _deletePost();
+                        } else if (value == 'report') {
+                          widget.onMessage('Post reported for review.');
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (isOwner)
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: ZenyaColors.danger,
+                                ),
+                                SizedBox(width: 10),
+                                Text('Delete post'),
+                              ],
+                            ),
+                          )
+                        else
+                          const PopupMenuItem(
+                            value: 'report',
+                            child: Row(
+                              children: [
+                                Icon(Icons.flag_outlined),
+                                SizedBox(width: 10),
+                                Text('Report post'),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (caption.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 15),
+                  child: Text(
+                    caption,
+                    style: const TextStyle(
+                      color: ZenyaColors.text,
+                      fontSize: 17,
+                      height: 1.4,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                const Text(
-                  'zenya',
+              if (imageUrl.isNotEmpty)
+                GestureDetector(
+                  onDoubleTap: _toggleLike,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => _WallImageViewer(imageUrl: imageUrl),
+                      ),
+                    );
+                  },
+                  child: Image.network(
+                    imageUrl,
+                    width: double.infinity,
+                    height: 330,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+              if (isShared)
+                _SharedPostPreview(
+                  post: widget.post,
+                  onOpenProfile: widget.onOpenProfile,
+                ),
+              StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: _likesStream,
+                builder: (context, snapshot) {
+                  final likes = snapshot.data?.docs ?? [];
+
+                  final likedByMe = likes.any(
+                    (document) =>
+                        document.id == widget.currentUserId ||
+                        document.data()['userId'] == widget.currentUserId,
+                  );
+
+                  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: _commentsStream,
+                    builder: (context, commentSnapshot) {
+                      final comments = commentSnapshot.data?.docs ?? [];
+                      final preview = comments.take(3).toList();
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (likes.isNotEmpty || comments.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      likedByMe
+                                          ? likes.length == 1
+                                                ? 'You liked this'
+                                                : 'You and ${likes.length - 1} others'
+                                          : '${likes.length} ${likes.length == 1 ? 'like' : 'likes'}',
+                                      style: TextStyle(
+                                        color: likedByMe
+                                            ? ZenyaColors.primary
+                                            : ZenyaColors.textMuted,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${comments.length} ${comments.length == 1 ? 'comment' : 'comments'}',
+                                    style: const TextStyle(
+                                      color: ZenyaColors.textMuted,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (preview.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 3, 16, 8),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (final document in preview)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Text.rich(
+                                        TextSpan(
+                                          children: [
+                                            TextSpan(
+                                              text:
+                                                  '${document.data()['authorDisplayName'] ?? 'Zenya user'}  ',
+                                              style: const TextStyle(
+                                                color: ZenyaColors.text,
+                                                fontWeight: FontWeight.w900,
+                                              ),
+                                            ),
+                                            TextSpan(
+                                              text:
+                                                  document
+                                                      .data()['text']
+                                                      ?.toString() ??
+                                                  '',
+                                              style: const TextStyle(
+                                                color:
+                                                    ZenyaColors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  if (comments.length > 3)
+                                    GestureDetector(
+                                      onTap: _openComments,
+                                      child: Text(
+                                        'View all ${comments.length} comments',
+                                        style: const TextStyle(
+                                          color: ZenyaColors.textMuted,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          const Divider(height: 1),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _PostAction(
+                                  icon: likedByMe
+                                      ? Icons.favorite_rounded
+                                      : Icons.favorite_border_rounded,
+                                  label: likedByMe ? 'Liked' : 'Like',
+                                  active: likedByMe,
+                                  loading: _likeBusy,
+                                  onTap: _toggleLike,
+                                ),
+                              ),
+                              Expanded(
+                                child: _PostAction(
+                                  icon: Icons.chat_bubble_outline_rounded,
+                                  label: 'Comment',
+                                  onTap: _openComments,
+                                ),
+                              ),
+                              Expanded(
+                                child: _PostAction(
+                                  icon: Icons.ios_share_rounded,
+                                  label: 'Share',
+                                  loading: _shareBusy,
+                                  onTap: _sharePost,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SharedPostPreview extends StatelessWidget {
+  const _SharedPostPreview({required this.post, required this.onOpenProfile});
+
+  final Map<String, dynamic> post;
+  final ValueChanged<String> onOpenProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    final originalAuthorId = post['originalAuthorId']?.toString() ?? '';
+
+    final imageUrl = post['originalImageUrl']?.toString() ?? '';
+    final caption = post['originalCaption']?.toString() ?? '';
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+      decoration: BoxDecoration(
+        color: ZenyaColors.background,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: ZenyaColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            onTap: () => onOpenProfile(originalAuthorId),
+            leading: _WallAvatar(
+              url: post['originalAuthorPhotoUrl']?.toString() ?? '',
+              initial: (post['originalAuthorDisplayName']?.toString() ?? 'Z')[0]
+                  .toUpperCase(),
+              size: 42,
+            ),
+            title: Text(
+              post['originalAuthorDisplayName']?.toString() ?? 'Zenya user',
+              style: const TextStyle(
+                color: ZenyaColors.text,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            subtitle: const Text('Original post'),
+          ),
+          if (caption.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 13),
+              child: Text(
+                caption,
+                style: const TextStyle(
+                  color: ZenyaColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          if (imageUrl.isNotEmpty)
+            Image.network(
+              imageUrl,
+              width: double.infinity,
+              height: 250,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WallHeader extends StatelessWidget {
+  const _WallHeader({required this.onSearch, required this.onNotifications});
+
+  final VoidCallback onSearch;
+  final VoidCallback onNotifications;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 14),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '• Zenya',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: ZenyaColors.text,
                     fontSize: 30,
-                    height: 1,
                     fontWeight: FontWeight.w900,
-                    letterSpacing: -1.5,
+                    letterSpacing: -1.2,
+                  ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'Your community, your space.',
+                  style: TextStyle(
+                    color: ZenyaColors.textMuted,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
             ),
           ),
-          _HeaderButton(icon: Icons.search_rounded, onTap: onSearchTap),
-          const SizedBox(width: 8),
-          _HeaderButton(
+          _HeaderIcon(icon: Icons.search_rounded, onTap: onSearch),
+          const SizedBox(width: 9),
+          _HeaderIcon(
             icon: Icons.notifications_none_rounded,
-            onTap: onNotificationTap,
+            onTap: onNotifications,
           ),
         ],
       ),
@@ -1212,8 +1586,8 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({required this.icon, required this.onTap});
+class _HeaderIcon extends StatelessWidget {
+  const _HeaderIcon({required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;
@@ -1222,14 +1596,18 @@ class _HeaderButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: ZenyaColors.surface,
-      borderRadius: BorderRadius.circular(ZenyaRadius.medium),
+      borderRadius: BorderRadius.circular(17),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(ZenyaRadius.medium),
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(icon, color: Colors.white, size: 22),
+        borderRadius: BorderRadius.circular(17),
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            border: Border.all(color: ZenyaColors.border),
+            borderRadius: BorderRadius.circular(17),
+          ),
+          child: Icon(icon, color: ZenyaColors.text),
         ),
       ),
     );
@@ -1238,45 +1616,46 @@ class _HeaderButton extends StatelessWidget {
 
 class _CreatePostCard extends StatelessWidget {
   const _CreatePostCard({
-    required this.myPhoto,
+    required this.photoUrl,
     required this.initial,
     required this.onTap,
   });
 
-  final String myPhoto;
+  final String photoUrl;
   final String initial;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: ZenyaColors.surface,
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: ZenyaColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: ZenyaColors.border),
+      ),
       child: Row(
-        children: <Widget>[
-          _Avatar(
-            url: myPhoto,
-            initial: initial,
-            size: 44,
-            roundedSquare: false,
-          ),
-          const SizedBox(width: 11),
+        children: [
+          _WallAvatar(url: photoUrl, initial: initial, size: 48),
+          const SizedBox(width: 12),
           Expanded(
-            child: Material(
-              color: ZenyaColors.card,
-              borderRadius: BorderRadius.circular(ZenyaRadius.xl),
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(ZenyaRadius.xl),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  child: Text(
-                    "What's on your mind?",
-                    style: TextStyle(
-                      color: ZenyaColors.text,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(99),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 17,
+                  vertical: 15,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: ZenyaColors.border),
+                ),
+                child: const Text(
+                  'What’s on your mind?',
+                  style: TextStyle(
+                    color: ZenyaColors.textMuted,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -1288,346 +1667,42 @@ class _CreatePostCard extends StatelessWidget {
   }
 }
 
-class _QuickRow extends StatelessWidget {
-  const _QuickRow({
-    required this.onPhoto,
-    required this.onThread,
-    required this.onDate,
-  });
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.onPhoto, required this.onThread});
 
   final VoidCallback onPhoto;
   final VoidCallback onThread;
-  final VoidCallback onDate;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: ZenyaColors.surface,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Row(
-        children: <Widget>[
-          _QuickButton(
-            icon: Icons.photo_outlined,
-            label: 'Photo',
-            onTap: onPhoto,
-          ),
-          const SizedBox(width: 9),
-          _QuickButton(
-            icon: Icons.notes_rounded,
-            label: 'Thread',
-            onTap: onThread,
-          ),
-          const SizedBox(width: 9),
-          _QuickButton(
-            icon: Icons.favorite_border_rounded,
-            label: 'Date',
-            onTap: onDate,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickButton extends StatelessWidget {
-  const _QuickButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Material(
-        color: ZenyaColors.card,
-        borderRadius: BorderRadius.circular(ZenyaRadius.medium),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(ZenyaRadius.medium),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Icon(icon, color: ZenyaColors.primary, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: ZenyaColors.text,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PostCard extends StatelessWidget {
-  const _PostCard({
-    required this.post,
-    required this.getName,
-    required this.getInitial,
-    required this.getUserPhoto,
-    required this.isVerified,
-    required this.timeAgo,
-    required this.onLike,
-    required this.onComment,
-    required this.onShare,
-  });
-
-  final Map<String, dynamic> post;
-
-  final String Function(Map<String, dynamic>? user) getName;
-
-  final String Function(Map<String, dynamic>? user) getInitial;
-
-  final String Function(Map<String, dynamic>? user) getUserPhoto;
-
-  final bool Function(Map<String, dynamic>? user) isVerified;
-
-  final String Function(dynamic timestamp) timeAgo;
-
-  final VoidCallback onLike;
-  final VoidCallback onComment;
-  final VoidCallback onShare;
-
-  @override
-  Widget build(BuildContext context) {
-    final Map<String, dynamic> user = post['user'] is Map<String, dynamic>
-        ? post['user'] as Map<String, dynamic>
-        : <String, dynamic>{};
-
-    final String avatarUrl = getUserPhoto(user);
-
-    final dynamic images = post['images'];
-
-    String imageToShow = '';
-
-    final dynamic directImageUrl = post['imageUrl'];
-
-    if (directImageUrl is String && directImageUrl.trim().isNotEmpty) {
-      imageToShow = directImageUrl.trim();
-    } else if (images is List && images.isNotEmpty) {
-      final dynamic firstImage = images.first;
-
-      if (firstImage is String) {
-        imageToShow = firstImage;
-      }
-    }
-
-    final String caption = (post['caption'] ?? post['content'] ?? '')
-        .toString()
-        .trim();
-
-    final bool liked = post['liked'] == true;
-
-    final int likeCount = (post['likeCount'] as num?)?.toInt() ?? 0;
-
-    final int commentCount = (post['commentCount'] as num?)?.toInt() ?? 0;
-
-    final String city = user['city']?.toString().trim().isNotEmpty == true
-        ? user['city'].toString()
-        : 'Zenya community';
-
-    return Container(
-      margin: const EdgeInsets.only(top: 9),
-      decoration: const BoxDecoration(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
         color: ZenyaColors.surface,
-        border: Border(
-          top: BorderSide(color: ZenyaColors.border),
-          bottom: BorderSide(color: ZenyaColors.border),
-        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: ZenyaColors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 15, 10, 13),
-            child: Row(
-              children: <Widget>[
-                _Avatar(
-                  url: avatarUrl,
-                  initial: getInitial(user),
-                  size: 46,
-                  roundedSquare: true,
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Flexible(
-                            child: Text(
-                              getName(user),
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                          if (isVerified(user)) ...<Widget>[
-                            const SizedBox(width: 5),
-                            const Icon(
-                              Icons.verified_rounded,
-                              color: ZenyaColors.primary,
-                              size: 16,
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${timeAgo(post['createdAt'])}  •  $city',
-                        style: const TextStyle(
-                          color: ZenyaColors.textMuted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () {},
-                  icon: const Icon(
-                    Icons.more_horiz_rounded,
-                    color: ZenyaColors.textMuted,
-                  ),
-                ),
-              ],
+      child: Row(
+        children: [
+          Expanded(
+            child: TextButton.icon(
+              onPressed: onPhoto,
+              icon: const Icon(Icons.image_outlined),
+              label: const Text('Photo'),
             ),
           ),
-          if (caption.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: Text(
-                caption,
-                style: const TextStyle(
-                  color: ZenyaColors.text,
-                  fontSize: 15,
-                  height: 1.45,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          if (imageToShow.isNotEmpty)
-            GestureDetector(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => _FullScreenImage(imageUrl: imageToShow),
-                  ),
-                );
-              },
-              child: Image.network(
-                imageToShow,
-                width: double.infinity,
-                height: 380,
-                fit: BoxFit.cover,
-                loadingBuilder:
-                    (
-                      BuildContext context,
-                      Widget child,
-                      ImageChunkEvent? progress,
-                    ) {
-                      if (progress == null) {
-                        return child;
-                      }
-
-                      return Container(
-                        height: 380,
-                        color: ZenyaColors.card,
-                        alignment: Alignment.center,
-                        child: const CircularProgressIndicator(
-                          color: ZenyaColors.primary,
-                        ),
-                      );
-                    },
-                errorBuilder:
-                    (
-                      BuildContext context,
-                      Object error,
-                      StackTrace? stackTrace,
-                    ) {
-                      return Container(
-                        height: 300,
-                        color: ZenyaColors.card,
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.broken_image_outlined,
-                          color: ZenyaColors.textMuted,
-                          size: 38,
-                        ),
-                      );
-                    },
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 11, 16, 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Text(
-                  '$likeCount ${likeCount == 1 ? 'like' : 'likes'}',
-                  style: const TextStyle(
-                    color: ZenyaColors.textMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  '$commentCount '
-                  '${commentCount == 1 ? 'comment' : 'comments'}',
-                  style: const TextStyle(
-                    color: ZenyaColors.textMuted,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+          Expanded(
+            child: TextButton.icon(
+              onPressed: onThread,
+              icon: const Icon(Icons.notes_rounded),
+              label: const Text('Thread'),
             ),
           ),
-          const Divider(height: 1, color: ZenyaColors.border),
-          SizedBox(
-            height: 48,
-            child: Row(
-              children: <Widget>[
-                _ActionButton(
-                  icon: liked
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  label: liked ? 'Liked' : 'Like',
-                  active: liked,
-                  onTap: onLike,
-                ),
-                _ActionButton(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: 'Comment',
-                  active: false,
-                  onTap: onComment,
-                ),
-                _ActionButton(
-                  icon: Icons.ios_share_rounded,
-                  label: 'Share',
-                  active: false,
-                  onTap: onShare,
-                ),
-              ],
+          Expanded(
+            child: TextButton.icon(
+              onPressed: () {},
+              icon: const Icon(Icons.favorite_border_rounded),
+              label: const Text('Date'),
             ),
           ),
         ],
@@ -1636,190 +1711,98 @@ class _PostCard extends StatelessWidget {
   }
 }
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
+class _PostAction extends StatelessWidget {
+  const _PostAction({
     required this.icon,
     required this.label,
-    required this.active,
     required this.onTap,
+    this.active = false,
+    this.loading = false,
   });
 
   final IconData icon;
   final String label;
-  final bool active;
   final VoidCallback onTap;
+  final bool active;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
-    final Color color = active
-        ? ZenyaColors.primary
-        : ZenyaColors.textSecondary;
-
-    return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Icon(icon, color: color, size: 19),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
+    return InkWell(
+      onTap: loading ? null : onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (loading)
+              const SizedBox(
+                width: 19,
+                height: 19,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Icon(
+                icon,
+                size: 22,
+                color: active ? ZenyaColors.primary : ZenyaColors.textSecondary,
               ),
-            ],
-          ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: TextStyle(
+                color: active ? ZenyaColors.primary : ZenyaColors.textSecondary,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _CommentItem extends StatelessWidget {
-  const _CommentItem({
-    required this.comment,
-    required this.getName,
-    required this.getUserPhoto,
-    required this.isVerified,
-  });
-
-  final Map<String, dynamic> comment;
-
-  final String Function(Map<String, dynamic>? user) getName;
-
-  final String Function(Map<String, dynamic>? user) getUserPhoto;
-
-  final bool Function(Map<String, dynamic>? user) isVerified;
-
-  @override
-  Widget build(BuildContext context) {
-    final Map<String, dynamic> user = comment['user'] is Map<String, dynamic>
-        ? comment['user'] as Map<String, dynamic>
-        : <String, dynamic>{};
-
-    final String name = getName(user);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          _Avatar(
-            url: getUserPhoto(user),
-            initial: name.isEmpty ? 'U' : name.substring(0, 1).toUpperCase(),
-            size: 36,
-            roundedSquare: false,
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(13, 10, 13, 11),
-              decoration: BoxDecoration(
-                color: ZenyaColors.card,
-                borderRadius: BorderRadius.circular(ZenyaRadius.medium),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          name,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                      if (isVerified(user)) ...<Widget>[
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.verified_rounded,
-                          color: ZenyaColors.primary,
-                          size: 14,
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    comment['text']?.toString() ?? '',
-                    style: const TextStyle(
-                      color: ZenyaColors.textSecondary,
-                      fontSize: 13,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({
+class _WallAvatar extends StatelessWidget {
+  const _WallAvatar({
     required this.url,
     required this.initial,
     required this.size,
-    required this.roundedSquare,
   });
 
   final String url;
   final String initial;
   final double size;
-  final bool roundedSquare;
 
   @override
   Widget build(BuildContext context) {
-    final double radius = roundedSquare ? 14 : size / 2;
-
-    if (url.trim().isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
+    if (url.isNotEmpty) {
+      return ClipOval(
         child: Image.network(
           url,
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder:
-              (BuildContext context, Object error, StackTrace? stackTrace) {
-                return _buildPlaceholder(radius);
-              },
+          errorBuilder: (_, __, ___) => _placeholder(),
         ),
       );
     }
 
-    return _buildPlaceholder(radius);
+    return _placeholder();
   }
 
-  Widget _buildPlaceholder(double radius) {
+  Widget _placeholder() {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: ZenyaColors.card,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: ZenyaColors.border),
+      decoration: const BoxDecoration(
+        color: ZenyaColors.surfaceSoft,
+        shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
       child: Text(
-        initial.trim().isEmpty ? 'U' : initial,
+        initial.isEmpty ? 'Z' : initial,
         style: const TextStyle(
           color: ZenyaColors.primary,
-          fontSize: 16,
           fontWeight: FontWeight.w900,
         ),
       ),
@@ -1827,93 +1810,33 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-class _EmptyWall extends StatelessWidget {
-  const _EmptyWall();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(30, 72, 30, 60),
-      child: Column(
-        children: <Widget>[
-          Icon(
-            Icons.dynamic_feed_outlined,
-            color: ZenyaColors.textMuted,
-            size: 48,
-          ),
-          SizedBox(height: 16),
-          Text(
-            'The wall is quiet',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 19,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.3,
-            ),
-          ),
-          SizedBox(height: 7),
-          Text(
-            'Be the first to share something with the Zenya community.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: ZenyaColors.textMuted,
-              fontSize: 13,
-              height: 1.45,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FullScreenImage extends StatelessWidget {
-  const _FullScreenImage({required this.imageUrl});
+class _WallImageViewer extends StatelessWidget {
+  const _WallImageViewer({required this.imageUrl});
 
   final String imageUrl;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: Colors.black,
       body: Stack(
-        children: <Widget>[
+        children: [
           Positioned.fill(
             child: InteractiveViewer(
               minScale: 1,
               maxScale: 5,
               child: Center(
-                child: Image.network(
-                  imageUrl,
-                  fit: BoxFit.contain,
-                  errorBuilder:
-                      (
-                        BuildContext context,
-                        Object error,
-                        StackTrace? stackTrace,
-                      ) {
-                        return const Icon(
-                          Icons.broken_image_outlined,
-                          color: Colors.white54,
-                          size: 50,
-                        );
-                      },
-                ),
+                child: Image.network(imageUrl, fit: BoxFit.contain),
               ),
             ),
           ),
           SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.65),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  icon: const Icon(Icons.close_rounded, color: Colors.white),
-                ),
+            child: IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(
+                Icons.close_rounded,
+                color: Colors.white,
+                size: 30,
               ),
             ),
           ),

@@ -27,8 +27,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   int _step = 0;
   bool _isLoading = false;
+  bool _socialAuthLoading = false;
   bool _hidePassword = true;
   bool _hideConfirmPassword = true;
+  bool _usingSocialAuth = false;
 
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -110,6 +112,132 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/'
         '${date.year}';
+  }
+
+  Future<void> _continueWithGoogle() async {
+    if (_socialAuthLoading || _isLoading) return;
+
+    setState(() {
+      _socialAuthLoading = true;
+    });
+
+    try {
+      final credential = await _authService.signUpWithGoogle();
+      final user = credential.user;
+
+      if (user == null) {
+        throw FirebaseAuthException(
+          code: 'google-user-not-found',
+          message: 'Google account could not be loaded.',
+        );
+      }
+
+      final email = user.email?.trim() ?? '';
+      final displayName = user.displayName?.trim() ?? '';
+
+      if (email.isNotEmpty) {
+        _emailController.text = email;
+      }
+
+      if (displayName.isNotEmpty) {
+        final parts = displayName
+            .split(RegExp(r'\s+'))
+            .where((part) => part.trim().isNotEmpty)
+            .toList();
+
+        if (parts.isNotEmpty && _firstNameController.text.trim().isEmpty) {
+          _firstNameController.text = parts.first;
+        }
+
+        if (parts.length > 1 && _lastNameController.text.trim().isEmpty) {
+          _lastNameController.text = parts.sublist(1).join(' ');
+        }
+
+        if (_displayNameController.text.trim().isEmpty) {
+          _displayNameController.text = displayName;
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _usingSocialAuth = true;
+        _step = 1;
+      });
+    } on FirebaseAuthException catch (error) {
+      _showError(error.message ?? 'Google signup failed. Please try again.');
+    } catch (error) {
+      _showError('Google signup failed. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _socialAuthLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _continueWithApple() async {
+    if (_socialAuthLoading || _isLoading) return;
+
+    setState(() {
+      _socialAuthLoading = true;
+    });
+
+    try {
+      final credential = await _authService.signUpWithApple();
+      final user = credential.user;
+
+      if (user == null) {
+        throw FirebaseAuthException(
+          code: 'apple-user-not-found',
+          message: 'Apple account could not be loaded.',
+        );
+      }
+
+      final email = user.email?.trim() ?? '';
+      final displayName = user.displayName?.trim() ?? '';
+
+      if (email.isNotEmpty) {
+        _emailController.text = email;
+      }
+
+      if (displayName.isNotEmpty) {
+        final parts = displayName
+            .split(RegExp(r'\s+'))
+            .where((part) => part.trim().isNotEmpty)
+            .toList();
+
+        if (parts.isNotEmpty && _firstNameController.text.trim().isEmpty) {
+          _firstNameController.text = parts.first;
+        }
+
+        if (parts.length > 1 && _lastNameController.text.trim().isEmpty) {
+          _lastNameController.text = parts.sublist(1).join(' ');
+        }
+
+        if (_displayNameController.text.trim().isEmpty) {
+          _displayNameController.text = displayName;
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _usingSocialAuth = true;
+        _step = 1;
+      });
+    } on FirebaseAuthException catch (error) {
+      _showError(error.message ?? 'Apple signup failed. Please try again.');
+    } catch (error) {
+      _showError('Apple signup failed. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _socialAuthLoading = false;
+        });
+      }
+    }
   }
 
   Future<void> _pickDob() async {
@@ -349,6 +477,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         documentBack: _documentBack,
         selfieWithDocument: _selfieWithDocument!,
         liveFaceCheck: _liveFaceCheck!,
+        useCurrentAuthenticatedUser: _usingSocialAuth,
       );
 
       if (!mounted) return;
@@ -393,6 +522,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: ZenyaColors.background,
       body: Container(
         width: double.infinity,
         decoration: const BoxDecoration(
@@ -404,25 +534,43 @@ class _RegisterScreenState extends State<RegisterScreen> {
               _Header(title: _stepTitle(), step: _step, onBack: _previousStep),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-                  child: _buildStep(),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 260),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) {
+                          final offset = Tween<Offset>(
+                            begin: const Offset(0.035, 0),
+                            end: Offset.zero,
+                          ).animate(animation);
+
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: offset,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: _RegisterStepCard(
+                          key: ValueKey<int>(_step),
+                          child: _buildStep(),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _nextStep,
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(_step == 5 ? 'Complete registration' : 'Continue'),
-                ),
+              _RegisterBottomAction(
+                loading: _isLoading,
+                isLastStep: _step == 5,
+                onPressed: _nextStep,
               ),
             ],
           ),
@@ -454,17 +602,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Form(
       key: _accountKey,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _StepHeading(
             title: 'Create your account',
-            subtitle: 'Start with your secure Zenya login details.',
+            subtitle: 'Join Zenya and start making meaningful connections.',
           ),
+          _SocialSignupButton(
+            label: 'Continue with Google',
+            icon: const _GoogleMark(),
+            loading: _socialAuthLoading,
+            onTap: _continueWithGoogle,
+          ),
+          const SizedBox(height: 12),
+          _SocialSignupButton(
+            label: 'Continue with Apple',
+            icon: const Icon(
+              Icons.apple_rounded,
+              color: ZenyaColors.text,
+              size: 25,
+            ),
+            loading: _socialAuthLoading,
+            onTap: _continueWithApple,
+          ),
+          const SizedBox(height: 24),
+          const _AuthDivider(),
+          const SizedBox(height: 24),
           TextFormField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
             decoration: const InputDecoration(
               labelText: 'Email address',
+              hintText: 'Enter your email',
               prefixIcon: Icon(Icons.email_outlined),
             ),
             validator: (value) {
@@ -472,7 +642,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               final emailRegex = RegExp(r'^[^@]+@[^@]+\.[^@]+$');
 
               if (email.isEmpty) return 'Email is required';
-              if (!emailRegex.hasMatch(email)) return 'Enter a valid email';
+              if (!emailRegex.hasMatch(email)) {
+                return 'Enter a valid email';
+              }
+
               return null;
             },
           ),
@@ -480,11 +653,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
           TextFormField(
             controller: _passwordController,
             obscureText: _hidePassword,
+            textInputAction: TextInputAction.next,
             decoration: InputDecoration(
               labelText: 'Password',
+              hintText: 'Create a secure password',
               prefixIcon: const Icon(Icons.lock_outline_rounded),
               suffixIcon: IconButton(
-                onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                onPressed: () {
+                  setState(() {
+                    _hidePassword = !_hidePassword;
+                  });
+                },
                 icon: Icon(
                   _hidePassword
                       ? Icons.visibility_off_outlined
@@ -493,15 +672,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
             validator: (value) {
+              if (_usingSocialAuth) return null;
+
               final password = value ?? '';
 
               if (password.isEmpty) return 'Password is required';
+
               if (password.length < 8) {
                 return 'Password must be at least 8 characters';
               }
+
               if (!RegExp(r'[A-Z]').hasMatch(password)) {
                 return 'Add at least one uppercase letter';
               }
+
               if (!RegExp(r'[0-9]').hasMatch(password)) {
                 return 'Add at least one number';
               }
@@ -513,13 +697,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
           TextFormField(
             controller: _confirmPasswordController,
             obscureText: _hideConfirmPassword,
+            textInputAction: TextInputAction.done,
             decoration: InputDecoration(
               labelText: 'Confirm password',
+              hintText: 'Enter your password again',
               prefixIcon: const Icon(Icons.lock_reset_rounded),
               suffixIcon: IconButton(
-                onPressed: () => setState(
-                  () => _hideConfirmPassword = !_hideConfirmPassword,
-                ),
+                onPressed: () {
+                  setState(() {
+                    _hideConfirmPassword = !_hideConfirmPassword;
+                  });
+                },
                 icon: Icon(
                   _hideConfirmPassword
                       ? Icons.visibility_off_outlined
@@ -528,6 +716,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
             validator: (value) {
+              if (_usingSocialAuth) return null;
+
               if (value == null || value.isEmpty) {
                 return 'Password confirmation is required';
               }
@@ -538,6 +728,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
               return null;
             },
+          ),
+          const SizedBox(height: 14),
+          const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.shield_outlined, color: ZenyaColors.primary, size: 17),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Your account and verification details are kept private and protected.',
+                  style: TextStyle(
+                    color: ZenyaColors.textMuted,
+                    fontSize: 11.5,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -955,6 +1164,107 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 }
 
+class _RegisterStepCard extends StatelessWidget {
+  const _RegisterStepCard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 24),
+      decoration: BoxDecoration(
+        color: ZenyaColors.surface,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: ZenyaColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: ZenyaColors.text.withValues(alpha: 0.045),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _RegisterBottomAction extends StatelessWidget {
+  const _RegisterBottomAction({
+    required this.loading,
+    required this.isLastStep,
+    required this.onPressed,
+  });
+
+  final bool loading;
+  final bool isLastStep;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+      decoration: BoxDecoration(
+        color: ZenyaColors.background.withValues(alpha: 0.96),
+        border: const Border(top: BorderSide(color: ZenyaColors.border)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: SizedBox(
+            width: double.infinity,
+            height: 58,
+            child: FilledButton(
+              onPressed: loading ? null : onPressed,
+              style: FilledButton.styleFrom(
+                backgroundColor: ZenyaColors.primary,
+                disabledBackgroundColor: ZenyaColors.primary.withValues(
+                  alpha: 0.38,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(19),
+                ),
+              ),
+              child: loading
+                  ? const SizedBox(
+                      width: 23,
+                      height: 23,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          isLastStep ? 'Complete registration' : 'Continue',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          isLastStep
+                              ? Icons.check_rounded
+                              : Icons.arrow_forward_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.title,
@@ -971,39 +1281,224 @@ class _Header extends StatelessWidget {
     final progress = (step + 1) / 6;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 24, 8),
-      child: Column(
-        children: [
-          Row(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Column(
             children: [
-              IconButton(
-                onPressed: onBack,
-                icon: const Icon(Icons.arrow_back_rounded),
+              Row(
+                children: [
+                  Material(
+                    color: ZenyaColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      onTap: onBack,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: ZenyaColors.border),
+                        ),
+                        child: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: ZenyaColors.text,
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: ZenyaColors.text,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.45,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Step ${step + 1} of 6',
+                          style: const TextStyle(
+                            color: ZenyaColors.textMuted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    height: 38,
+                    constraints: const BoxConstraints(minWidth: 58),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: ZenyaColors.primary.withValues(alpha: 0.09),
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                    child: Text(
+                      '${((progress * 100).round())}%',
+                      style: const TextStyle(
+                        color: ZenyaColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(100),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: ZenyaColors.border,
+                  color: ZenyaColors.primary,
                 ),
-              ),
-              Text(
-                '${step + 1}/6',
-                style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(100),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 7,
-              backgroundColor: ZenyaColors.surface,
-              color: ZenyaColors.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _SocialSignupButton extends StatelessWidget {
+  const _SocialSignupButton({
+    required this.label,
+    required this.icon,
+    required this.loading,
+    required this.onTap,
+  });
+
+  final String label;
+  final Widget icon;
+  final bool loading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: ZenyaColors.surfaceElevated,
+      borderRadius: BorderRadius.circular(19),
+      child: InkWell(
+        onTap: loading ? null : onTap,
+        borderRadius: BorderRadius.circular(19),
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 180),
+          opacity: loading ? 0.55 : 1,
+          child: Container(
+            height: 60,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: ZenyaColors.borderStrong),
+            ),
+            child: Row(
+              children: [
+                SizedBox(width: 30, child: Center(child: icon)),
+                Expanded(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: ZenyaColors.text,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.1,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 30,
+                  child: loading
+                      ? const Center(
+                          child: SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: ZenyaColors.primary,
+                            ),
+                          ),
+                        )
+                      : const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: ZenyaColors.textMuted,
+                          size: 18,
+                        ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: ZenyaColors.surfaceElevated,
+        shape: BoxShape.circle,
+        border: Border.all(color: ZenyaColors.border),
+      ),
+      child: const Text(
+        'G',
+        style: TextStyle(
+          color: ZenyaColors.primary,
+          fontSize: 15,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+class _AuthDivider extends StatelessWidget {
+  const _AuthDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Expanded(child: Divider(color: ZenyaColors.border, height: 1)),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14),
+          child: Text(
+            'OR CONTINUE WITH EMAIL',
+            style: TextStyle(
+              color: ZenyaColors.textMuted,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
+            ),
+          ),
+        ),
+        Expanded(child: Divider(color: ZenyaColors.border, height: 1)),
+      ],
     );
   }
 }
@@ -1021,13 +1516,34 @@ class _StepHeading extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 8),
+          Container(
+            width: 44,
+            height: 5,
+            decoration: BoxDecoration(
+              gradient: ZenyaColors.primaryGradient,
+              borderRadius: BorderRadius.circular(100),
+            ),
+          ),
+          const SizedBox(height: 17),
+          Text(
+            title,
+            style: const TextStyle(
+              color: ZenyaColors.text,
+              fontSize: 28,
+              height: 1.04,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -1,
+            ),
+          ),
+          const SizedBox(height: 9),
           Text(
             subtitle,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: ZenyaColors.textSecondary),
+            style: const TextStyle(
+              color: ZenyaColors.textMuted,
+              fontSize: 13.5,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),
@@ -1051,7 +1567,7 @@ class _DropdownField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
-      value: value.isEmpty ? null : value,
+      initialValue: value.isEmpty ? null : value,
       decoration: InputDecoration(labelText: title),
       dropdownColor: ZenyaColors.surfaceElevated,
       items: options
@@ -1149,26 +1665,62 @@ class _PickerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: ZenyaColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ZenyaColors.border),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: ZenyaColors.primary),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                '$title: $value',
-                style: Theme.of(context).textTheme.bodyLarge,
+    return Material(
+      color: ZenyaColors.surfaceElevated,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 66),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: ZenyaColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: ZenyaColors.primary.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: ZenyaColors.primary, size: 21),
               ),
-            ),
-          ],
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: ZenyaColors.textMuted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      value,
+                      style: const TextStyle(
+                        color: ZenyaColors.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: ZenyaColors.textMuted,
+              ),
+            ],
+          ),
         ),
       ),
     );

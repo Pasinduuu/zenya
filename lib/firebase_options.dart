@@ -59,10 +59,12 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDOXUijwF7PviVipKL-Ldh5i4-WkV34qRg',
-    appId: '1:869766199135:ios:c29feefbea107df4fe68ea',
+    appId: '1:869766199135:ios:5e7b084925771e85fe68ea',
     messagingSenderId: '869766199135',
     projectId: 'zenya-524c0',
     storageBucket: 'zenya-524c0.firebasestorage.app',
-    iosBundleId: 'au.com.seraphcode.zenya',
+    iosClientId:
+        '869766199135-vt2cd9v9e9et1icc61ij7drnq532armc.apps.googleusercontent.com',
+    iosBundleId: 'au.com.seraphcode.zenyaapp',
   );
 }

@@ -14,23 +14,19 @@ class InstantChatRoomScreen extends StatefulWidget {
     required this.chatId,
     required this.otherUserId,
     required this.name,
+    this.mode = 'text',
   });
 
   final String chatId;
   final String otherUserId;
   final String name;
+  final String mode;
 
   @override
   State<InstantChatRoomScreen> createState() => _InstantChatRoomScreenState();
 }
 
 class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
-  static const Color background = ZenyaColors.background;
-  static const Color surface = ZenyaColors.surface;
-  static const Color cardStrong = ZenyaColors.cardStrong;
-  static const Color border = ZenyaColors.border;
-  static const Color primary = ZenyaColors.primary;
-  static const Color muted = ZenyaColors.textMuted;
   static const Color danger = ZenyaColors.danger;
 
   final _auth = FirebaseAuth.instance;
@@ -281,24 +277,34 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: surface,
+          backgroundColor: ZenyaColors.surface,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(26),
+          ),
           title: Text(
             title,
             style: const TextStyle(
-              color: Colors.white,
+              color: ZenyaColors.textPrimary,
               fontWeight: FontWeight.w900,
             ),
           ),
-          content: Text(message, style: const TextStyle(color: muted)),
+          content: Text(
+            message,
+            style: const TextStyle(color: ZenyaColors.textMuted),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel', style: TextStyle(color: muted)),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: ZenyaColors.textMuted),
+              ),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(
-                backgroundColor: destructive ? danger : primary,
+                backgroundColor: destructive ? danger : ZenyaColors.primary,
               ),
               child: Text(actionText),
             ),
@@ -309,9 +315,9 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(backgroundColor: surface, content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
+    );
   }
 
   String _timeText(dynamic value) {
@@ -340,7 +346,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
         .snapshots();
 
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: ZenyaColors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -351,26 +357,45 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
               onBack: () => Navigator.of(context).pop(),
               onEnd: _endChat,
             ),
-            _ActionBar(
-              loading: _loadingAction,
-              onAddAsMatch: _addAsMatch,
-              onReport: _reportUser,
-              onBlock: _blockUser,
-            ),
+            if (widget.mode == 'video')
+              _VideoCallPreview(name: widget.name, onEnd: _endChat)
+            else
+              _ActionBar(
+                loading: _loadingAction,
+                onAddAsMatch: _addAsMatch,
+                onReport: _reportUser,
+                onBlock: _blockUser,
+              ),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              decoration: const BoxDecoration(
-                color: cardStrong,
-                border: Border(bottom: BorderSide(color: border)),
-              ),
-              child: const Text(
-                'Temporary instant chat. Stay respectful and safe.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+              margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+              decoration: BoxDecoration(
+                color: ZenyaColors.primary.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: ZenyaColors.primary.withValues(alpha: 0.12),
                 ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    color: ZenyaColors.primary,
+                    size: 17,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Temporary chat. Stay respectful and protect your privacy.',
+                      style: TextStyle(
+                        color: ZenyaColors.textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Expanded(
@@ -381,14 +406,16 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
                     return const Center(
                       child: Text(
                         'Could not load messages.',
-                        style: TextStyle(color: muted),
+                        style: TextStyle(color: ZenyaColors.textMuted),
                       ),
                     );
                   }
 
                   if (!snapshot.hasData) {
                     return const Center(
-                      child: CircularProgressIndicator(color: primary),
+                      child: CircularProgressIndicator(
+                        color: ZenyaColors.primary,
+                      ),
                     );
                   }
 
@@ -406,7 +433,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
                   return ListView.builder(
                     controller: _scrollController,
                     reverse: true,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
                     itemCount: messages.length,
                     itemBuilder: (context, index) {
                       final message = messages[index].data();
@@ -434,6 +461,58 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _VideoCallPreview extends StatelessWidget {
+  const _VideoCallPreview({required this.name, required this.onEnd});
+
+  final String name;
+  final VoidCallback onEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: ZenyaColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: ZenyaColors.border),
+      ),
+      child: Column(
+        children: [
+          Container(
+            height: 220,
+            width: double.infinity,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: ZenyaColors.textPrimary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: const Icon(
+              Icons.videocam_rounded,
+              color: ZenyaColors.primary,
+              size: 64,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text('Video chat with $name', style: ZenyaText.sectionTitle),
+          const SizedBox(height: 6),
+          const Text(
+            'Video call room is ready. Next step is connecting Agora live video engine.',
+            textAlign: TextAlign.center,
+            style: ZenyaText.muted,
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: onEnd,
+            icon: const Icon(Icons.call_end_rounded),
+            label: const Text('End Video Chat'),
+          ),
+        ],
       ),
     );
   }
@@ -467,7 +546,7 @@ class _Header extends StatelessWidget {
             onPressed: onBack,
             icon: const Icon(
               Icons.arrow_back_ios_new_rounded,
-              color: Colors.white,
+              color: ZenyaColors.textPrimary,
             ),
           ),
           Expanded(
@@ -478,7 +557,7 @@ class _Header extends StatelessWidget {
                   name.isEmpty ? 'Instant Chat' : name,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: ZenyaColors.textPrimary,
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
                   ),
@@ -514,7 +593,7 @@ class _Header extends StatelessWidget {
               child: const Text(
                 'End',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: ZenyaColors.textPrimary,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -654,7 +733,7 @@ class _MessageBubble extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 290),
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
               decoration: BoxDecoration(
-                color: isMine ? ZenyaColors.primary : ZenyaColors.card,
+                color: isMine ? ZenyaColors.primary : ZenyaColors.surface,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(20),
                   topRight: const Radius.circular(20),
@@ -666,7 +745,7 @@ class _MessageBubble extends StatelessWidget {
               child: Text(
                 text,
                 style: TextStyle(
-                  color: isMine ? Colors.black : Colors.white,
+                  color: isMine ? Colors.white : ZenyaColors.textPrimary,
                   fontSize: 15,
                   height: 1.4,
                   fontWeight: FontWeight.w600,
@@ -718,7 +797,7 @@ class _InputBar extends StatelessWidget {
               onChanged: onChanged,
               minLines: 1,
               maxLines: 5,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: ZenyaColors.textPrimary),
               decoration: InputDecoration(
                 hintText: 'Type a message...',
                 hintStyle: const TextStyle(color: ZenyaColors.textMuted),
@@ -822,7 +901,7 @@ class _EmptyMessages extends StatelessWidget {
           Text(
             'Start instant chat 👋',
             style: TextStyle(
-              color: Colors.white,
+              color: ZenyaColors.textPrimary,
               fontSize: 24,
               fontWeight: FontWeight.w900,
             ),

@@ -52,6 +52,7 @@ class InstantChatService {
     required String city,
     required int ageMin,
     required int ageMax,
+    required String mode,
   }) async {
     final uid = currentUserId;
 
@@ -84,6 +85,7 @@ class InstantChatService {
       'filterCity': city,
       'ageMin': ageMin,
       'ageMax': ageMax,
+      'mode': mode,
       'status': 'searching',
       'sessionId': null,
       'matchedUserId': null,
@@ -194,6 +196,8 @@ class InstantChatService {
           'participants': [uid, candidateId],
           'participantIds': [uid, candidateId],
           'status': 'active',
+          'mode': latestMe['mode']?.toString() ?? 'text',
+          'channelName': 'instant_${sessionReference.id}',
           'skippedBy': <String>[],
           'typing': <String, bool>{uid: false, candidateId: false},
           'createdAt': FieldValue.serverTimestamp(),
@@ -370,6 +374,12 @@ class InstantChatService {
     final candidateCountry = candidate['country']?.toString() ?? '';
     final candidateCity = candidate['city']?.toString() ?? '';
     final candidateAge = _toInt(candidate['age']);
+    final myMode = me['mode']?.toString() ?? 'text';
+    final candidateMode = candidate['mode']?.toString() ?? 'text';
+
+    if (myMode != candidateMode) {
+      return false;
+    }
 
     final country = me['filterCountry']?.toString() ?? '';
     final city = me['filterCity']?.toString() ?? '';
@@ -453,6 +463,7 @@ class InstantChatService {
     required String city,
     required int ageMin,
     required int ageMax,
+    required String mode,
   }) async {
     await joinQueue(
       selectedGenders: genders,
@@ -462,6 +473,8 @@ class InstantChatService {
       city: city,
       ageMin: ageMin,
       ageMax: ageMax,
+
+      mode: 'text',
     );
   }
 

@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Zenya temporary files
+.zenya_backups/
+*.backup
+*.before_*
+*.bad_method_insertion
+location_crash_log.txt
