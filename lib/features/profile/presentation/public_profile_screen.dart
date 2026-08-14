@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/zenya_theme.dart';
+import '../../../core/theme/yezor_theme.dart';
 
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({
@@ -146,14 +146,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _profileFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               snapshot.data == null) {
             return const Center(
-              child: CircularProgressIndicator(color: ZenyaColors.primary),
+              child: CircularProgressIndicator(color: YezorColors.primary),
             );
           }
 
@@ -214,7 +214,7 @@ class _PublicProfileContent extends StatelessWidget {
       profile['displayName'],
       profile['fullName'],
       profile['firstName'],
-      'Zenya user',
+      'Yezor user',
     ]);
 
     final age = firstText([profile['age'], personalDetails['age']]);
@@ -250,8 +250,8 @@ class _PublicProfileContent extends StatelessWidget {
           pinned: true,
           stretch: true,
           expandedHeight: MediaQuery.sizeOf(context).height * 0.60,
-          backgroundColor: ZenyaColors.background,
-          surfaceTintColor: ZenyaColors.background,
+          backgroundColor: YezorColors.background,
+          surfaceTintColor: YezorColors.background,
           leading: Padding(
             padding: const EdgeInsets.all(7),
             child: _RoundIconButton(
@@ -280,7 +280,7 @@ class _PublicProfileContent extends StatelessWidget {
         SliverToBoxAdapter(
           child: Container(
             decoration: const BoxDecoration(
-              color: ZenyaColors.background,
+              color: YezorColors.background,
               borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
             ),
             padding: const EdgeInsets.fromLTRB(22, 26, 22, 48),
@@ -293,7 +293,7 @@ class _PublicProfileContent extends StatelessWidget {
                       child: Text(
                         title,
                         style: const TextStyle(
-                          color: ZenyaColors.text,
+                          color: YezorColors.text,
                           fontSize: 30,
                           fontWeight: FontWeight.w900,
                           height: 1.05,
@@ -305,7 +305,7 @@ class _PublicProfileContent extends StatelessWidget {
                         width: 34,
                         height: 34,
                         decoration: const BoxDecoration(
-                          color: ZenyaColors.primary,
+                          color: YezorColors.primary,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -324,7 +324,7 @@ class _PublicProfileContent extends StatelessWidget {
                       sexuality,
                     ].where((item) => item.isNotEmpty).join(' · '),
                     style: const TextStyle(
-                      color: ZenyaColors.textSecondary,
+                      color: YezorColors.textSecondary,
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -335,7 +335,7 @@ class _PublicProfileContent extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.location_on_outlined,
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                         size: 20,
                       ),
                       const SizedBox(width: 6),
@@ -343,7 +343,7 @@ class _PublicProfileContent extends StatelessWidget {
                         child: Text(
                           location,
                           style: const TextStyle(
-                            color: ZenyaColors.textMuted,
+                            color: YezorColors.textMuted,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
@@ -359,7 +359,7 @@ class _PublicProfileContent extends StatelessWidget {
                   Text(
                     bio,
                     style: const TextStyle(
-                      color: ZenyaColors.textSecondary,
+                      color: YezorColors.textSecondary,
                       fontSize: 16,
                       height: 1.55,
                       fontWeight: FontWeight.w600,
@@ -381,7 +381,7 @@ class _PublicProfileContent extends StatelessWidget {
   void _showProfileActions(BuildContext context, String name) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: ZenyaColors.surface,
+      backgroundColor: YezorColors.surface,
       showDragHandle: true,
       builder: (context) {
         return SafeArea(
@@ -393,12 +393,12 @@ class _PublicProfileContent extends StatelessWidget {
                 ListTile(
                   leading: const Icon(
                     Icons.flag_outlined,
-                    color: ZenyaColors.danger,
+                    color: YezorColors.danger,
                   ),
                   title: Text(
                     'Report $name',
                     style: const TextStyle(
-                      color: ZenyaColors.text,
+                      color: YezorColors.text,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -407,12 +407,12 @@ class _PublicProfileContent extends StatelessWidget {
                 ListTile(
                   leading: const Icon(
                     Icons.block_rounded,
-                    color: ZenyaColors.danger,
+                    color: YezorColors.danger,
                   ),
                   title: Text(
                     'Block $name',
                     style: const TextStyle(
-                      color: ZenyaColors.text,
+                      color: YezorColors.text,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -470,12 +470,12 @@ class _ProfilePhotoGalleryState extends State<_ProfilePhotoGallery> {
   Widget build(BuildContext context) {
     if (widget.photos.isEmpty) {
       return Container(
-        color: ZenyaColors.surfaceSoft,
+        color: YezorColors.surfaceSoft,
         alignment: Alignment.center,
         child: Text(
           widget.name.isEmpty ? 'Z' : widget.name[0].toUpperCase(),
           style: const TextStyle(
-            color: ZenyaColors.primary,
+            color: YezorColors.primary,
             fontSize: 100,
             fontWeight: FontWeight.w900,
           ),
@@ -509,17 +509,17 @@ class _ProfilePhotoGalleryState extends State<_ProfilePhotoGallery> {
 
                   return const Center(
                     child: CircularProgressIndicator(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                     ),
                   );
                 },
                 errorBuilder: (_, __, ___) {
                   return Container(
-                    color: ZenyaColors.surfaceSoft,
+                    color: YezorColors.surfaceSoft,
                     alignment: Alignment.center,
                     child: const Icon(
                       Icons.person_rounded,
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                       size: 90,
                     ),
                   );
@@ -617,9 +617,9 @@ class _ProfileInformation extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: ZenyaColors.surfaceSoft,
+              color: YezorColors.surfaceSoft,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: ZenyaColors.border),
+              border: Border.all(color: YezorColors.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -627,7 +627,7 @@ class _ProfileInformation extends StatelessWidget {
                 Text(
                   row.key,
                   style: const TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                   ),
@@ -636,7 +636,7 @@ class _ProfileInformation extends StatelessWidget {
                 Text(
                   displayValue(row.value),
                   style: const TextStyle(
-                    color: ZenyaColors.text,
+                    color: YezorColors.text,
                     fontSize: 15,
                     height: 1.4,
                     fontWeight: FontWeight.w800,
@@ -661,7 +661,7 @@ class _SectionTitle extends StatelessWidget {
     return Text(
       title,
       style: const TextStyle(
-        color: ZenyaColors.text,
+        color: YezorColors.text,
         fontSize: 21,
         fontWeight: FontWeight.w900,
       ),
@@ -708,16 +708,16 @@ class _ProfileUnavailable extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(28),
             decoration: BoxDecoration(
-              color: ZenyaColors.surface,
+              color: YezorColors.surface,
               borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: ZenyaColors.border),
+              border: Border.all(color: YezorColors.border),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(
                   Icons.person_off_outlined,
-                  color: ZenyaColors.primary,
+                  color: YezorColors.primary,
                   size: 62,
                 ),
                 const SizedBox(height: 18),
@@ -725,7 +725,7 @@ class _ProfileUnavailable extends StatelessWidget {
                   'Profile unavailable',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: ZenyaColors.text,
+                    color: YezorColors.text,
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
                   ),
@@ -735,7 +735,7 @@ class _ProfileUnavailable extends StatelessWidget {
                   'We could not load this profile right now.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),

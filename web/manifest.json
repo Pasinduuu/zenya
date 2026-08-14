@@ -1,11 +1,11 @@
 {
-    "name": "zenya",
-    "short_name": "zenya",
+    "name": "Yezor",
+    "short_name": "Yezor",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Zenya dating and community app",
+    "description": "Yezor dating and community app",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

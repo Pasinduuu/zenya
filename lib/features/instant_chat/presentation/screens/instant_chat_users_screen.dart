@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 
 import '../../services/instant_chat_service.dart';
+import '../../services/cloud_instant_chat_service.dart';
 import 'instant_chat_room_screen.dart';
 import 'instant_video_call_screen.dart';
 
@@ -36,7 +37,7 @@ class InstantChatUsersScreen extends StatefulWidget {
 
 class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
     with SingleTickerProviderStateMixin {
-  final InstantChatService _service = InstantChatService();
+  final CloudInstantChatService _service = CloudInstantChatService();
 
   Timer? _searchTimer;
   Timer? _heartbeatTimer;
@@ -123,7 +124,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error.toString()),
-          backgroundColor: ZenyaColors.surface,
+          backgroundColor: YezorColors.surface,
         ),
       );
     }
@@ -177,7 +178,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
       MaterialPageRoute(
         builder: (_) => widget.mode == 'video'
             ? InstantVideoCallScreen(
-                channelName: 'instant_\${match.sessionId}',
+                channelName: 'instant_${match.sessionId}',
                 name: match.otherUserName,
               )
             : InstantChatRoomScreen(
@@ -247,7 +248,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
         }
       },
       child: Scaffold(
-        backgroundColor: ZenyaColors.background,
+        backgroundColor: YezorColors.background,
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -262,7 +263,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                           const Text(
                             'Finding your spark',
                             style: TextStyle(
-                              color: ZenyaColors.textPrimary,
+                              color: YezorColors.textPrimary,
                               fontSize: 27,
                               fontWeight: FontWeight.w900,
                               letterSpacing: -0.8,
@@ -274,7 +275,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                                 ? 'Video matching'
                                 : 'Live matching',
                             style: const TextStyle(
-                              color: ZenyaColors.textSecondary,
+                              color: YezorColors.textSecondary,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -285,7 +286,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                     TextButton(
                       onPressed: _cancelSearch,
                       style: TextButton.styleFrom(
-                        foregroundColor: ZenyaColors.primary,
+                        foregroundColor: YezorColors.primary,
                       ),
                       child: const Text(
                         'Cancel',
@@ -313,7 +314,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: ZenyaColors.primary,
+                                  color: YezorColors.primary,
                                   width: 1.5,
                                 ),
                               ),
@@ -329,7 +330,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                               height: 160,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: ZenyaColors.primary.withValues(
+                                color: YezorColors.primary.withValues(
                                   alpha: 0.07,
                                 ),
                               ),
@@ -341,15 +342,15 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                           height: 118,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: ZenyaColors.surface,
+                            color: YezorColors.surface,
                             border: Border.all(
-                              color: ZenyaColors.primary.withValues(
+                              color: YezorColors.primary.withValues(
                                 alpha: 0.20,
                               ),
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: ZenyaColors.primary.withValues(
+                                color: YezorColors.primary.withValues(
                                   alpha: 0.14,
                                 ),
                                 blurRadius: 32,
@@ -359,7 +360,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                           ),
                           child: const Icon(
                             Icons.bolt_rounded,
-                            color: ZenyaColors.primary,
+                            color: YezorColors.primary,
                             size: 52,
                           ),
                         ),
@@ -375,7 +376,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                     key: ValueKey(_status),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: ZenyaColors.textPrimary,
+                      color: YezorColors.textPrimary,
                       fontSize: 23,
                       fontWeight: FontWeight.w900,
                       letterSpacing: -0.5,
@@ -389,7 +390,7 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                       : 'We are checking active people who match your vibe',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: ZenyaColors.textSecondary,
+                    color: YezorColors.textSecondary,
                     height: 1.5,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
@@ -400,12 +401,12 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: ZenyaColors.surface,
+                    color: YezorColors.surface,
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: ZenyaColors.border),
+                    border: Border.all(color: YezorColors.border),
                     boxShadow: [
                       BoxShadow(
-                        color: ZenyaColors.textPrimary.withValues(alpha: 0.035),
+                        color: YezorColors.textPrimary.withValues(alpha: 0.035),
                         blurRadius: 22,
                         offset: const Offset(0, 8),
                       ),
@@ -418,14 +419,14 @@ class _InstantChatUsersScreenState extends State<InstantChatUsersScreen>
                         children: [
                           Icon(
                             Icons.tune_rounded,
-                            color: ZenyaColors.primary,
+                            color: YezorColors.primary,
                             size: 18,
                           ),
                           SizedBox(width: 8),
                           Text(
                             'Your live search',
                             style: TextStyle(
-                              color: ZenyaColors.textPrimary,
+                              color: YezorColors.textPrimary,
                               fontSize: 15,
                               fontWeight: FontWeight.w900,
                             ),
@@ -499,7 +500,7 @@ class _FilterLine extends StatelessWidget {
                 child: Text(
                   label,
                   style: const TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -510,7 +511,7 @@ class _FilterLine extends StatelessWidget {
                   value,
                   textAlign: TextAlign.right,
                   style: const TextStyle(
-                    color: ZenyaColors.textPrimary,
+                    color: YezorColors.textPrimary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     height: 1.35,
@@ -520,7 +521,7 @@ class _FilterLine extends StatelessWidget {
             ],
           ),
         ),
-        if (showDivider) const Divider(height: 1, color: ZenyaColors.border),
+        if (showDivider) const Divider(height: 1, color: YezorColors.border),
       ],
     );
   }

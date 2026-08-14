@@ -67,7 +67,7 @@ class InstantChatService {
       'displayName':
           user['displayName']?.toString() ??
           user['fullName']?.toString() ??
-          'Zenya User',
+          'Yezor User',
       'mainPhotoUrl':
           user['mainPhotoUrl']?.toString() ??
           user['photoUrl']?.toString() ??
@@ -198,8 +198,17 @@ class InstantChatService {
           'status': 'active',
           'mode': latestMe['mode']?.toString() ?? 'text',
           'channelName': 'instant_${sessionReference.id}',
+          'createdBy': uid,
           'skippedBy': <String>[],
+          'blockedBy': <String>[],
+          'reportedBy': <String>[],
           'typing': <String, bool>{uid: false, candidateId: false},
+          'unreadCounts': <String, int>{uid: 0, candidateId: 0},
+          'lastReadAt': <String, dynamic>{},
+          'messageCount': 0,
+          'expiresAt': Timestamp.fromDate(
+            DateTime.now().add(const Duration(minutes: 30)),
+          ),
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
           'endedAt': null,
@@ -273,7 +282,7 @@ class InstantChatService {
       otherUserName:
           user['displayName']?.toString() ??
           user['fullName']?.toString() ??
-          'Zenya User',
+          'Yezor User',
       otherUserPhoto:
           user['mainPhotoUrl']?.toString() ??
           user['photoUrl']?.toString() ??

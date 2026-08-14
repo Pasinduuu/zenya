@@ -2,22 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CLIENT_ID</key>
-	<string>869766199135-vt2cd9v9e9et1icc61ij7drnq532armc.apps.googleusercontent.com</string>
-	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.869766199135-vt2cd9v9e9et1icc61ij7drnq532armc</string>
 	<key>API_KEY</key>
-	<string>AIzaSyDOXUijwF7PviVipKL-Ldh5i4-WkV34qRg</string>
+	<string>AIzaSyCfbH85gMAnUOIi4So07Zbg1z-H-1Rzmg8</string>
 	<key>GCM_SENDER_ID</key>
-	<string>869766199135</string>
+	<string>260741615765</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>au.com.seraphcode.zenyaapp</string>
+	<string>com.zenya.app</string>
 	<key>PROJECT_ID</key>
-	<string>zenya-524c0</string>
+	<string>yezor-seraph</string>
 	<key>STORAGE_BUCKET</key>
-	<string>zenya-524c0.firebasestorage.app</string>
+	<string>yezor-seraph.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -29,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:869766199135:ios:5e7b084925771e85fe68ea</string>
+	<string>1:260741615765:ios:ebef30ab49eb9003dc0b9c</string>
 </dict>
 </plist>

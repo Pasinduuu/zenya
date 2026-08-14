@@ -1,5 +1,5 @@
-import '../../../shared/widgets/zenya_bottom_nav_shell.dart';
+import '../../../shared/widgets/yezor_bottom_nav_shell.dart';
 
-class HomeScreen extends ZenyaBottomNavShell {
+class HomeScreen extends YezorBottomNavShell {
   const HomeScreen({super.key});
 }

@@ -1,3 +1,5 @@
+import '../../../app/yezor_router.dart';
+import '../../notifications/data/notification_repository.dart';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -6,7 +8,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/theme/zenya_theme.dart';
+import '../../../core/theme/yezor_theme.dart';
 import '../../profile/presentation/public_profile_screen.dart';
 
 class WallScreen extends StatefulWidget {
@@ -65,7 +67,7 @@ class _WallScreenState extends State<WallScreen> {
   String _text(dynamic value) => value?.toString().trim() ?? '';
 
   String _name(Map<String, dynamic>? user) {
-    if (user == null) return 'Zenya user';
+    if (user == null) return 'Yezor user';
 
     for (final value in [
       user['displayName'],
@@ -76,7 +78,7 @@ class _WallScreenState extends State<WallScreen> {
       if (result.isNotEmpty) return result;
     }
 
-    return 'Zenya user';
+    return 'Yezor user';
   }
 
   String _photo(Map<String, dynamic>? user) {
@@ -152,11 +154,11 @@ class _WallScreenState extends State<WallScreen> {
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: ZenyaColors.text,
+          backgroundColor: YezorColors.text,
           content: Text(
             message,
             style: const TextStyle(
-              color: ZenyaColors.background,
+              color: YezorColors.background,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -295,7 +297,7 @@ class _WallScreenState extends State<WallScreen> {
               ),
               child: Container(
                 decoration: const BoxDecoration(
-                  color: ZenyaColors.background,
+                  color: YezorColors.background,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
                 ),
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
@@ -309,7 +311,7 @@ class _WallScreenState extends State<WallScreen> {
                           width: 42,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: ZenyaColors.border,
+                            color: YezorColors.border,
                             borderRadius: BorderRadius.circular(99),
                           ),
                         ),
@@ -322,7 +324,7 @@ class _WallScreenState extends State<WallScreen> {
                                     ? 'Create post'
                                     : 'Create photo post',
                                 style: const TextStyle(
-                                  color: ZenyaColors.text,
+                                  color: YezorColors.text,
                                   fontSize: 23,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -341,32 +343,32 @@ class _WallScreenState extends State<WallScreen> {
                           minLines: 3,
                           maxLines: 7,
                           style: const TextStyle(
-                            color: ZenyaColors.text,
+                            color: YezorColors.text,
                             fontSize: 16,
                           ),
                           decoration: InputDecoration(
                             hintText: 'What’s on your mind?',
                             hintStyle: const TextStyle(
-                              color: ZenyaColors.textMuted,
+                              color: YezorColors.textMuted,
                             ),
                             filled: true,
-                            fillColor: ZenyaColors.surface,
+                            fillColor: YezorColors.surface,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(22),
                               borderSide: const BorderSide(
-                                color: ZenyaColors.border,
+                                color: YezorColors.border,
                               ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(22),
                               borderSide: const BorderSide(
-                                color: ZenyaColors.border,
+                                color: YezorColors.border,
                               ),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(22),
                               borderSide: const BorderSide(
-                                color: ZenyaColors.primary,
+                                color: YezorColors.primary,
                                 width: 1.5,
                               ),
                             ),
@@ -474,7 +476,7 @@ class _WallScreenState extends State<WallScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       builder: (context) {
         return AnimatedPadding(
           duration: const Duration(milliseconds: 180),
@@ -492,7 +494,7 @@ class _WallScreenState extends State<WallScreen> {
                       child: Text(
                         'Search wall',
                         style: TextStyle(
-                          color: ZenyaColors.text,
+                          color: YezorColors.text,
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
                         ),
@@ -509,7 +511,7 @@ class _WallScreenState extends State<WallScreen> {
                   controller: _searchController,
                   autofocus: true,
                   textInputAction: TextInputAction.search,
-                  style: const TextStyle(color: ZenyaColors.text),
+                  style: const TextStyle(color: YezorColors.text),
                   decoration: InputDecoration(
                     hintText: 'Search by username or post text',
                     prefixIcon: const Icon(Icons.search_rounded),
@@ -558,10 +560,10 @@ class _WallScreenState extends State<WallScreen> {
         .snapshots();
 
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       floatingActionButton: FloatingActionButton(
         heroTag: 'wall_create_post',
-        backgroundColor: ZenyaColors.primary,
+        backgroundColor: YezorColors.primary,
         foregroundColor: Colors.white,
         onPressed: _openComposer,
         child: const Icon(Icons.add_rounded, size: 31),
@@ -572,7 +574,7 @@ class _WallScreenState extends State<WallScreen> {
             _WallHeader(
               onSearch: _openSearch,
               onNotifications: () {
-                _message('Notifications are coming next.');
+                Navigator.of(context).pushNamed(YezorRoutes.notifications);
               },
             ),
             Expanded(
@@ -583,7 +585,7 @@ class _WallScreenState extends State<WallScreen> {
                     return const Center(
                       child: Text(
                         'Unable to load the wall.',
-                        style: TextStyle(color: ZenyaColors.text),
+                        style: TextStyle(color: YezorColors.text),
                       ),
                     );
                   }
@@ -591,7 +593,7 @@ class _WallScreenState extends State<WallScreen> {
                   if (!snapshot.hasData) {
                     return const Center(
                       child: CircularProgressIndicator(
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                       ),
                     );
                   }
@@ -634,7 +636,7 @@ class _WallScreenState extends State<WallScreen> {
                                     child: Text(
                                       'Results for “$_searchQuery”',
                                       style: const TextStyle(
-                                        color: ZenyaColors.textMuted,
+                                        color: YezorColors.textMuted,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -654,7 +656,7 @@ class _WallScreenState extends State<WallScreen> {
                                 child: Text(
                                   'No posts found.',
                                   style: TextStyle(
-                                    color: ZenyaColors.textMuted,
+                                    color: YezorColors.textMuted,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -835,7 +837,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
         'originalPostId': _postId,
         'originalAuthorId': _authorId,
         'originalAuthorDisplayName':
-            widget.post['authorDisplayName']?.toString() ?? 'Zenya user',
+            widget.post['authorDisplayName']?.toString() ?? 'Yezor user',
         'originalAuthorPhotoUrl':
             widget.post['authorPhotoUrl']?.toString() ?? '',
         'originalCaption': originalCaption,
@@ -982,7 +984,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                 heightFactor: 0.84,
                 child: Container(
                   decoration: const BoxDecoration(
-                    color: ZenyaColors.background,
+                    color: YezorColors.background,
                     borderRadius: BorderRadius.vertical(
                       top: Radius.circular(30),
                     ),
@@ -996,7 +998,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                           width: 42,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: ZenyaColors.border,
+                            color: YezorColors.border,
                             borderRadius: BorderRadius.circular(99),
                           ),
                         ),
@@ -1007,7 +1009,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                               child: Text(
                                 'Comments',
                                 style: TextStyle(
-                                  color: ZenyaColors.text,
+                                  color: YezorColors.text,
                                   fontSize: 23,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -1031,7 +1033,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                     'No comments yet.\nStart the conversation.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: ZenyaColors.textMuted,
+                                      color: YezorColors.textMuted,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -1069,7 +1071,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                           child: Container(
                                             padding: const EdgeInsets.all(12),
                                             decoration: BoxDecoration(
-                                              color: ZenyaColors.surfaceSoft,
+                                              color: YezorColors.surfaceSoft,
                                               borderRadius:
                                                   BorderRadius.circular(15),
                                             ),
@@ -1080,9 +1082,9 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                                 Text(
                                                   comment['authorDisplayName']
                                                           ?.toString() ??
-                                                      'Zenya user',
+                                                      'Yezor user',
                                                   style: const TextStyle(
-                                                    color: ZenyaColors.text,
+                                                    color: YezorColors.text,
                                                     fontWeight: FontWeight.w900,
                                                   ),
                                                 ),
@@ -1091,7 +1093,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                                   comment['text']?.toString() ??
                                                       '',
                                                   style: const TextStyle(
-                                                    color: ZenyaColors
+                                                    color: YezorColors
                                                         .textSecondary,
                                                   ),
                                                 ),
@@ -1116,15 +1118,15 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                 controller: controller,
                                 minLines: 1,
                                 maxLines: 4,
-                                style: const TextStyle(color: ZenyaColors.text),
+                                style: const TextStyle(color: YezorColors.text),
                                 decoration: InputDecoration(
                                   hintText: 'Write a comment...',
                                   filled: true,
-                                  fillColor: ZenyaColors.surface,
+                                  fillColor: YezorColors.surface,
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(18),
                                     borderSide: const BorderSide(
-                                      color: ZenyaColors.border,
+                                      color: YezorColors.border,
                                     ),
                                   ),
                                 ),
@@ -1188,9 +1190,9 @@ class _SocialPostCardState extends State<_SocialPostCard> {
         return Container(
           margin: const EdgeInsets.only(top: 14),
           decoration: BoxDecoration(
-            color: ZenyaColors.surface,
+            color: YezorColors.surface,
             borderRadius: BorderRadius.circular(25),
-            border: Border.all(color: ZenyaColors.border),
+            border: Border.all(color: YezorColors.border),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
@@ -1222,7 +1224,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                     widget.name(author),
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      color: ZenyaColors.text,
+                                      color: YezorColors.text,
                                       fontSize: 16,
                                       fontWeight: FontWeight.w900,
                                     ),
@@ -1232,7 +1234,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                   const SizedBox(width: 4),
                                   const Icon(
                                     Icons.verified_rounded,
-                                    color: ZenyaColors.primary,
+                                    color: YezorColors.primary,
                                     size: 17,
                                   ),
                                 ],
@@ -1244,7 +1246,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                   ? '${widget.timeAgo(widget.post['createdAt'])} · Shared a post'
                                   : widget.timeAgo(widget.post['createdAt']),
                               style: const TextStyle(
-                                color: ZenyaColors.textMuted,
+                                color: YezorColors.textMuted,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -1269,7 +1271,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                               children: [
                                 Icon(
                                   Icons.delete_outline_rounded,
-                                  color: ZenyaColors.danger,
+                                  color: YezorColors.danger,
                                 ),
                                 SizedBox(width: 10),
                                 Text('Delete post'),
@@ -1298,7 +1300,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                   child: Text(
                     caption,
                     style: const TextStyle(
-                      color: ZenyaColors.text,
+                      color: YezorColors.text,
                       fontSize: 17,
                       height: 1.4,
                       fontWeight: FontWeight.w700,
@@ -1362,8 +1364,8 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                           : '${likes.length} ${likes.length == 1 ? 'like' : 'likes'}',
                                       style: TextStyle(
                                         color: likedByMe
-                                            ? ZenyaColors.primary
-                                            : ZenyaColors.textMuted,
+                                            ? YezorColors.primary
+                                            : YezorColors.textMuted,
                                         fontWeight: FontWeight.w800,
                                       ),
                                     ),
@@ -1371,7 +1373,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                   Text(
                                     '${comments.length} ${comments.length == 1 ? 'comment' : 'comments'}',
                                     style: const TextStyle(
-                                      color: ZenyaColors.textMuted,
+                                      color: YezorColors.textMuted,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -1392,9 +1394,9 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                           children: [
                                             TextSpan(
                                               text:
-                                                  '${document.data()['authorDisplayName'] ?? 'Zenya user'}  ',
+                                                  '${document.data()['authorDisplayName'] ?? 'Yezor user'}  ',
                                               style: const TextStyle(
-                                                color: ZenyaColors.text,
+                                                color: YezorColors.text,
                                                 fontWeight: FontWeight.w900,
                                               ),
                                             ),
@@ -1406,7 +1408,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                                   '',
                                               style: const TextStyle(
                                                 color:
-                                                    ZenyaColors.textSecondary,
+                                                    YezorColors.textSecondary,
                                               ),
                                             ),
                                           ],
@@ -1419,7 +1421,7 @@ class _SocialPostCardState extends State<_SocialPostCard> {
                                       child: Text(
                                         'View all ${comments.length} comments',
                                         style: const TextStyle(
-                                          color: ZenyaColors.textMuted,
+                                          color: YezorColors.textMuted,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
@@ -1488,9 +1490,9 @@ class _SharedPostPreview extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 4, 14, 14),
       decoration: BoxDecoration(
-        color: ZenyaColors.background,
+        color: YezorColors.background,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: ZenyaColors.border),
+        border: Border.all(color: YezorColors.border),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -1505,9 +1507,9 @@ class _SharedPostPreview extends StatelessWidget {
               size: 42,
             ),
             title: Text(
-              post['originalAuthorDisplayName']?.toString() ?? 'Zenya user',
+              post['originalAuthorDisplayName']?.toString() ?? 'Yezor user',
               style: const TextStyle(
-                color: ZenyaColors.text,
+                color: YezorColors.text,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -1519,7 +1521,7 @@ class _SharedPostPreview extends StatelessWidget {
               child: Text(
                 caption,
                 style: const TextStyle(
-                  color: ZenyaColors.textSecondary,
+                  color: YezorColors.textSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1555,9 +1557,9 @@ class _WallHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '• Zenya',
+                  '• Yezor',
                   style: TextStyle(
-                    color: ZenyaColors.text,
+                    color: YezorColors.text,
                     fontSize: 30,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -1.2,
@@ -1567,7 +1569,7 @@ class _WallHeader extends StatelessWidget {
                 Text(
                   'Your community, your space.',
                   style: TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1576,9 +1578,15 @@ class _WallHeader extends StatelessWidget {
           ),
           _HeaderIcon(icon: Icons.search_rounded, onTap: onSearch),
           const SizedBox(width: 9),
-          _HeaderIcon(
-            icon: Icons.notifications_none_rounded,
-            onTap: onNotifications,
+          StreamBuilder<int>(
+            stream: NotificationRepository().unreadCountStream(),
+            builder: (context, snapshot) {
+              return _HeaderIcon(
+                icon: Icons.notifications_none_rounded,
+                onTap: onNotifications,
+                badgeCount: snapshot.data ?? 0,
+              );
+            },
           ),
         ],
       ),
@@ -1587,15 +1595,20 @@ class _WallHeader extends StatelessWidget {
 }
 
 class _HeaderIcon extends StatelessWidget {
-  const _HeaderIcon({required this.icon, required this.onTap});
+  const _HeaderIcon({
+    required this.icon,
+    required this.onTap,
+    this.badgeCount = 0,
+  });
 
   final IconData icon;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: ZenyaColors.surface,
+      color: YezorColors.surface,
       borderRadius: BorderRadius.circular(17),
       child: InkWell(
         onTap: onTap,
@@ -1604,10 +1617,41 @@ class _HeaderIcon extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            border: Border.all(color: ZenyaColors.border),
+            border: Border.all(color: YezorColors.border),
             borderRadius: BorderRadius.circular(17),
           ),
-          child: Icon(icon, color: ZenyaColors.text),
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, color: YezorColors.text),
+              if (badgeCount > 0)
+                Positioned(
+                  top: 5,
+                  right: 4,
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: YezorColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      badgeCount > 99 ? '99+' : '$badgeCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -1630,9 +1674,9 @@ class _CreatePostCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
+        color: YezorColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: ZenyaColors.border),
+        border: Border.all(color: YezorColors.border),
       ),
       child: Row(
         children: [
@@ -1649,12 +1693,12 @@ class _CreatePostCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: ZenyaColors.border),
+                  border: Border.all(color: YezorColors.border),
                 ),
                 child: const Text(
                   'What’s on your mind?',
                   style: TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1678,9 +1722,9 @@ class _QuickActions extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
+        color: YezorColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: ZenyaColors.border),
+        border: Border.all(color: YezorColors.border),
       ),
       child: Row(
         children: [
@@ -1745,13 +1789,13 @@ class _PostAction extends StatelessWidget {
               Icon(
                 icon,
                 size: 22,
-                color: active ? ZenyaColors.primary : ZenyaColors.textSecondary,
+                color: active ? YezorColors.primary : YezorColors.textSecondary,
               ),
             const SizedBox(width: 7),
             Text(
               label,
               style: TextStyle(
-                color: active ? ZenyaColors.primary : ZenyaColors.textSecondary,
+                color: active ? YezorColors.primary : YezorColors.textSecondary,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -1795,14 +1839,14 @@ class _WallAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: const BoxDecoration(
-        color: ZenyaColors.surfaceSoft,
+        color: YezorColors.surfaceSoft,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
       child: Text(
         initial.isEmpty ? 'Z' : initial,
         style: const TextStyle(
-          color: ZenyaColors.primary,
+          color: YezorColors.primary,
           fontWeight: FontWeight.w900,
         ),
       ),

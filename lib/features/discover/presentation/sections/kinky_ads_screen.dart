@@ -6,7 +6,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 
 class KinkyAdsScreen extends StatefulWidget {
   const KinkyAdsScreen({super.key});
@@ -169,7 +169,7 @@ class _KinkyAdsScreenState extends State<KinkyAdsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       appBar: AppBar(
         title: const Text('Kinky Ads'),
         actions: [
@@ -191,11 +191,11 @@ class _KinkyAdsScreenState extends State<KinkyAdsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Community Ads', style: ZenyaText.pageTitle),
+                const Text('Community Ads', style: YezorText.pageTitle),
                 const SizedBox(height: 6),
                 const Text(
                   'Post and explore community ads. Interest is private and messaging only unlocks after a match.',
-                  style: ZenyaText.muted,
+                  style: YezorText.muted,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
@@ -272,7 +272,7 @@ class _KinkyAdsScreenState extends State<KinkyAdsScreen> {
                 if (!snapshot.hasData) {
                   return const Center(
                     child: CircularProgressIndicator(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                     ),
                   );
                 }
@@ -355,10 +355,10 @@ class _AdCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
+        color: YezorColors.surface,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: ZenyaColors.border),
-        boxShadow: ZenyaShadows.soft,
+        border: Border.all(color: YezorColors.border),
+        boxShadow: YezorShadows.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,15 +395,15 @@ class _AdCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Text(_text(ad['title']), style: ZenyaText.sectionTitle),
+          Text(_text(ad['title']), style: YezorText.sectionTitle),
           const SizedBox(height: 8),
-          Text(_text(ad['description']), style: ZenyaText.muted),
+          Text(_text(ad['description']), style: YezorText.muted),
           const SizedBox(height: 16),
           Row(
             children: [
               const Icon(
                 Icons.favorite_rounded,
-                color: ZenyaColors.primary,
+                color: YezorColors.primary,
                 size: 18,
               ),
               const SizedBox(width: 6),
@@ -413,7 +413,7 @@ class _AdCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontWeight: FontWeight.w800,
                     fontSize: 12,
                   ),
@@ -445,7 +445,7 @@ class _AdCard extends StatelessWidget {
           const Text(
             'Messaging is only available after both users match.',
             style: TextStyle(
-              color: ZenyaColors.textMuted,
+              color: YezorColors.textMuted,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -466,13 +466,13 @@ class _Pill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: ZenyaColors.primary.withValues(alpha: 0.08),
+        color: YezorColors.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: const TextStyle(
-          color: ZenyaColors.primary,
+          color: YezorColors.primary,
           fontSize: 11,
           fontWeight: FontWeight.w800,
         ),
@@ -550,7 +550,7 @@ class _AdCommentsSheetState extends State<_AdCommentsSheet> {
             MediaQuery.viewInsetsOf(context).bottom + 14,
           ),
           decoration: const BoxDecoration(
-            color: ZenyaColors.background,
+            color: YezorColors.background,
             borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
           ),
           child: Column(
@@ -559,7 +559,7 @@ class _AdCommentsSheetState extends State<_AdCommentsSheet> {
                 width: 46,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: ZenyaColors.borderStrong,
+                  color: YezorColors.borderStrong,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
@@ -571,7 +571,7 @@ class _AdCommentsSheetState extends State<_AdCommentsSheet> {
                       widget.adTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ZenyaText.sectionTitle,
+                      style: YezorText.sectionTitle,
                     ),
                   ),
                   IconButton(
@@ -594,7 +594,7 @@ class _AdCommentsSheetState extends State<_AdCommentsSheet> {
                     if (!snapshot.hasData) {
                       return const Center(
                         child: CircularProgressIndicator(
-                          color: ZenyaColors.primary,
+                          color: YezorColors.primary,
                         ),
                       );
                     }
@@ -605,7 +605,7 @@ class _AdCommentsSheetState extends State<_AdCommentsSheet> {
                       return const Center(
                         child: Text(
                           'No comments yet. Be the first to comment.',
-                          style: ZenyaText.muted,
+                          style: YezorText.muted,
                           textAlign: TextAlign.center,
                         ),
                       );
@@ -622,14 +622,14 @@ class _AdCommentsSheetState extends State<_AdCommentsSheet> {
                         return Container(
                           padding: const EdgeInsets.all(13),
                           decoration: BoxDecoration(
-                            color: ZenyaColors.surface,
+                            color: YezorColors.surface,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: ZenyaColors.border),
+                            border: Border.all(color: YezorColors.border),
                           ),
                           child: Text(
                             comment['text']?.toString() ?? '',
                             style: const TextStyle(
-                              color: ZenyaColors.text,
+                              color: YezorColors.text,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -838,7 +838,7 @@ class _CreateAdSheetState extends State<_CreateAdSheet> {
             MediaQuery.viewInsetsOf(context).bottom + 18,
           ),
           decoration: const BoxDecoration(
-            color: ZenyaColors.background,
+            color: YezorColors.background,
             borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
           ),
           child: ListView(
@@ -849,17 +849,17 @@ class _CreateAdSheetState extends State<_CreateAdSheet> {
                   width: 46,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: ZenyaColors.borderStrong,
+                    color: YezorColors.borderStrong,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
               ),
               const SizedBox(height: 20),
-              const Text('Create Kinky Ad', style: ZenyaText.pageTitle),
+              const Text('Create Kinky Ad', style: YezorText.pageTitle),
               const SizedBox(height: 8),
               const Text(
-                'Post a clear, respectful community ad. Keep it safe and within Zenya rules.',
-                style: ZenyaText.muted,
+                'Post a clear, respectful community ad. Keep it safe and within Yezor rules.',
+                style: YezorText.muted,
               ),
               const SizedBox(height: 22),
               GestureDetector(
@@ -868,9 +868,9 @@ class _CreateAdSheetState extends State<_CreateAdSheet> {
                   height: 150,
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    color: ZenyaColors.surface,
+                    color: YezorColors.surface,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: ZenyaColors.border),
+                    border: Border.all(color: YezorColors.border),
                     image: _adImage == null
                         ? null
                         : DecorationImage(
@@ -884,14 +884,14 @@ class _CreateAdSheetState extends State<_CreateAdSheet> {
                           children: [
                             Icon(
                               Icons.add_photo_alternate_outlined,
-                              color: ZenyaColors.primary,
+                              color: YezorColors.primary,
                               size: 34,
                             ),
                             SizedBox(height: 8),
                             Text(
                               'Add image to your ad',
                               style: TextStyle(
-                                color: ZenyaColors.primary,
+                                color: YezorColors.primary,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -1033,11 +1033,11 @@ class _AdsMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: ZenyaColors.primary, size: 58),
+            Icon(icon, color: YezorColors.primary, size: 58),
             const SizedBox(height: 14),
-            Text(title, style: ZenyaText.sectionTitle),
+            Text(title, style: YezorText.sectionTitle),
             const SizedBox(height: 8),
-            Text(subtitle, textAlign: TextAlign.center, style: ZenyaText.muted),
+            Text(subtitle, textAlign: TextAlign.center, style: YezorText.muted),
             if (action != null) ...[const SizedBox(height: 18), action!],
           ],
         ),

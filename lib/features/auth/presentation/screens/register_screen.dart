@@ -2,12 +2,17 @@ import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../app/zenya_router.dart';
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../app/yezor_router.dart';
+import '../../../../core/theme/yezor_theme.dart';
 import '../../data/auth_service.dart';
 import '../../data/registration_options.dart';
+import '../../services/document_name_verifier.dart';
+import '../../services/native_document_scanner.dart';
+import 'verification/live_face_check_screen.dart';
+import 'package:country_picker/country_picker.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -19,6 +24,8 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _authService = AuthService();
   final _picker = ImagePicker();
+  final _documentNameVerifier = const DocumentNameVerifier();
+  final _nativeDocumentScanner = const NativeDocumentScanner();
 
   final _accountKey = GlobalKey<FormState>();
   final _personalKey = GlobalKey<FormState>();
@@ -31,6 +38,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _hidePassword = true;
   bool _hideConfirmPassword = true;
   bool _usingSocialAuth = false;
+  bool _documentOcrLoading = false;
+  bool _documentNameMatched = false;
+  bool _documentDobMatched = false;
+  bool _documentVerificationPassed = false;
+
+  String _documentOcrText = '';
+  String _documentVerificationMessage = '';
 
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -74,6 +88,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   File? _selfieWithDocument;
   File? _liveFaceCheck;
 
+  bool _livenessPassed = false;
+  List<String> _livenessChallenges = <String>[];
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -98,14 +115,44 @@ class _RegisterScreenState extends State<RegisterScreen> {
     ].where((part) => part.isNotEmpty).join(' ');
   }
 
+  DateTime _dateOnly(DateTime value) {
+    return DateTime(value.year, value.month, value.day);
+  }
+
+  DateTime _latestEligibleDob() {
+    final today = _dateOnly(DateTime.now());
+    final eligibleYear = today.year - 18;
+
+    final maximumDay = DateUtils.getDaysInMonth(eligibleYear, today.month);
+
+    return DateTime(eligibleYear, today.month, today.day.clamp(1, maximumDay));
+  }
+
   int _calculateAge(DateTime dob) {
-    final now = DateTime.now();
-    var age = now.year - dob.year;
-    if (now.month < dob.month ||
-        (now.month == dob.month && now.day < dob.day)) {
+    final today = _dateOnly(DateTime.now());
+    final birthday = _dateOnly(dob);
+
+    var age = today.year - birthday.year;
+
+    final birthdayOccurredThisYear =
+        today.month > birthday.month ||
+        (today.month == birthday.month && today.day >= birthday.day);
+
+    if (!birthdayOccurredThisYear) {
       age--;
     }
+
     return age;
+  }
+
+  bool _isEligibleDob(DateTime? dob) {
+    if (dob == null) return false;
+
+    final selectedDob = _dateOnly(dob);
+    final latestAllowedDob = _latestEligibleDob();
+
+    return !selectedDob.isAfter(latestAllowedDob) &&
+        _calculateAge(selectedDob) >= 18;
   }
 
   String _formatDob(DateTime date) {
@@ -240,21 +287,100 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  Future<void> _showAgeRestrictionWarning(String message) async {
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          icon: Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: YezorColors.danger.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.no_accounts_rounded,
+              color: YezorColors.danger,
+              size: 32,
+            ),
+          ),
+          title: const Text('Age restriction', textAlign: TextAlign.center),
+          content: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: YezorColors.textSecondary,
+              fontSize: 15,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
+              child: const Text('Select another date'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _pickDob() async {
-    final now = DateTime.now();
+    final latestAllowedDob = _latestEligibleDob();
+
+    DateTime initialDate = _dob == null ? latestAllowedDob : _dateOnly(_dob!);
+
+    if (initialDate.isAfter(latestAllowedDob)) {
+      initialDate = latestAllowedDob;
+    }
 
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime(now.year - 18, now.month, now.day),
-      firstDate: DateTime(1940),
-      lastDate: DateTime(now.year - 18, now.month, now.day),
+      initialDate: initialDate,
+      firstDate: DateTime(1900, 1, 1),
+      lastDate: latestAllowedDob,
+      currentDate: DateTime.now(),
+      initialDatePickerMode: DatePickerMode.year,
+      initialEntryMode: DatePickerEntryMode.calendar,
+      helpText: 'Select your date of birth',
+      fieldLabelText: 'Date of birth',
+      errorInvalidText: 'You must be at least 18 years old.',
+      cancelText: 'Cancel',
+      confirmText: 'Confirm',
     );
 
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
+
+    final selectedDob = _dateOnly(picked);
+    final selectedAge = _calculateAge(selectedDob);
+
+    if (!_isEligibleDob(selectedDob) || selectedAge < 18) {
+      setState(() {
+        _dob = null;
+        _age = null;
+      });
+
+      await _showAgeRestrictionWarning(
+        'You must be at least 18 years old to create a Yezor account.',
+      );
+
+      return;
+    }
 
     setState(() {
-      _dob = picked;
-      _age = _calculateAge(picked);
+      _dob = selectedDob;
+      _age = selectedAge;
     });
   }
 
@@ -277,24 +403,100 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
   }
 
+  bool get _requiresDocumentBack {
+    return _documentType == 'Driver Licence' ||
+        _documentType == 'Driver License' ||
+        _documentType == 'National ID';
+  }
+
+  void _resetDocumentVerification() {
+    _documentNameMatched = false;
+    _documentDobMatched = false;
+    _documentVerificationPassed = false;
+    _documentOcrText = '';
+    _documentVerificationMessage = '';
+  }
+
+  Future<void> _scanIdentityDocument() async {
+    if (_documentOcrLoading) return;
+
+    if (_documentType.isEmpty) {
+      _showError('Select a document type first.');
+      return;
+    }
+
+    try {
+      final pages = await _nativeDocumentScanner.scan();
+
+      if (pages.isEmpty || !mounted) return;
+
+      setState(() {
+        _documentFront = pages.first;
+        _documentBack = pages.length > 1 ? pages[1] : null;
+
+        _resetDocumentVerification();
+      });
+
+      await _verifyDocumentFront(pages.first);
+
+      if (_requiresDocumentBack && pages.length < 2 && mounted) {
+        _showError('Scan both the front and back of your $_documentType.');
+      }
+    } on PlatformException catch (error) {
+      _showError(error.message ?? 'The document scanner could not be opened.');
+    } catch (error) {
+      _showError('Document scanning failed: $error');
+    }
+  }
+
+  Future<void> _startLiveFaceCheck() async {
+    final result = await Navigator.of(context).push<LiveFaceCheckResult>(
+      MaterialPageRoute<LiveFaceCheckResult>(
+        fullscreenDialog: true,
+        builder: (_) => const LiveFaceCheckScreen(),
+      ),
+    );
+
+    if (!mounted || result == null || !result.passed) return;
+
+    setState(() {
+      _liveFaceCheck = File(result.imagePath);
+      _livenessPassed = true;
+      _livenessChallenges = List<String>.from(result.completedChallenges);
+    });
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Live face verification completed successfully.'),
+        ),
+      );
+  }
+
   Future<void> _pickVerificationImage(String type) async {
+    if (_documentOcrLoading) return;
+
     final isFrontCamera = type == 'selfieWithDocument' || type == 'liveFace';
 
     final image = await _picker.pickImage(
       source: ImageSource.camera,
-      imageQuality: 85,
+      imageQuality: 92,
+      maxWidth: 2400,
       preferredCameraDevice: isFrontCamera
           ? CameraDevice.front
           : CameraDevice.rear,
     );
 
-    if (image == null) return;
+    if (image == null || !mounted) return;
+
+    final file = File(image.path);
 
     setState(() {
-      final file = File(image.path);
-
       if (type == 'front') {
         _documentFront = file;
+        _resetDocumentVerification();
       } else if (type == 'back') {
         _documentBack = file;
       } else if (type == 'selfieWithDocument') {
@@ -303,6 +505,58 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _liveFaceCheck = file;
       }
     });
+
+    if (type == 'front') {
+      await _verifyDocumentFront(file);
+    }
+  }
+
+  Future<void> _verifyDocumentFront(File file) async {
+    final firstName = _firstNameController.text.trim();
+    final middleName = _middleNameController.text.trim();
+    final lastName = _lastNameController.text.trim();
+
+    if (firstName.isEmpty || lastName.isEmpty) {
+      _showError(
+        'Your first and last names must be entered before document verification.',
+      );
+      return;
+    }
+
+    if (_dob == null) {
+      _showError('Select your date of birth before document verification.');
+      return;
+    }
+
+    setState(() {
+      _documentOcrLoading = true;
+      _documentVerificationPassed = false;
+      _documentVerificationMessage =
+          'Scanning your document and checking your identity details...';
+    });
+
+    final result = await _documentNameVerifier.verify(
+      image: file,
+      firstName: firstName,
+      middleName: middleName,
+      lastName: lastName,
+      dateOfBirth: _dob!,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _documentOcrLoading = false;
+      _documentNameMatched = result.nameMatched;
+      _documentDobMatched = result.dateOfBirthMatched;
+      _documentVerificationPassed = result.passed;
+      _documentOcrText = result.extractedText;
+      _documentVerificationMessage = result.message;
+    });
+
+    if (!result.passed) {
+      _showError(result.message);
+    }
   }
 
   void _removeProfilePhoto(int index) {
@@ -328,19 +582,60 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _nextStep() {
-    if (_step == 0 && !_accountKey.currentState!.validate()) return;
-    if (_step == 1 && !_validatePersonalStep()) return;
-    if (_step == 2 && !_validatePreferenceStep()) return;
-    if (_step == 3 && !_detailsKey.currentState!.validate()) return;
-    if (_step == 4 && !_validatePhotosStep()) return;
-    if (_step == 5 && !_validateVerificationStep()) return;
+    if (_isLoading) return;
+
+    if (_step == 0) {
+      final valid = _accountKey.currentState?.validate() ?? false;
+
+      if (!valid) return;
+    }
+
+    if (_step == 1) {
+      if (!_validatePersonalStep()) {
+        return;
+      }
+
+      // Final defensive check before leaving Step 2.
+      if (_dob == null || !_isEligibleDob(_dob) || _calculateAge(_dob!) < 18) {
+        setState(() {
+          _dob = null;
+          _age = null;
+        });
+
+        _showAgeRestrictionWarning(
+          'You cannot continue because you are under 18 years old.',
+        );
+
+        return;
+      }
+    }
+
+    if (_step == 2 && !_validatePreferenceStep()) {
+      return;
+    }
+
+    if (_step == 3) {
+      final valid = _detailsKey.currentState?.validate() ?? false;
+
+      if (!valid) return;
+    }
+
+    if (_step == 4 && !_validatePhotosStep()) {
+      return;
+    }
+
+    if (_step == 5 && !_validateVerificationStep()) {
+      return;
+    }
 
     if (_step == 5) {
       _submitRegistration();
       return;
     }
 
-    setState(() => _step++);
+    setState(() {
+      _step++;
+    });
   }
 
   void _previousStep() {
@@ -353,17 +648,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   bool _validatePersonalStep() {
-    if (!_personalKey.currentState!.validate()) return false;
+    final formValid = _personalKey.currentState?.validate() ?? false;
 
-    if (_dob == null || _age == null) {
-      _showError('Date of birth is required.');
+    if (!formValid) {
       return false;
     }
 
-    if (_age! < 18) {
-      _showError('You must be 18 or older to join Zenya.');
+    if (_dob == null) {
+      _showAgeRestrictionWarning('Please select your date of birth.');
       return false;
     }
+
+    final verifiedAge = _calculateAge(_dob!);
+
+    if (!_isEligibleDob(_dob) || verifiedAge < 18) {
+      setState(() {
+        _dob = null;
+        _age = null;
+      });
+
+      _showAgeRestrictionWarning(
+        'You must be at least 18 years old to continue. Please select another date of birth.',
+      );
+
+      return false;
+    }
+
+    _age = verifiedAge;
 
     if (_gender.isEmpty) {
       _showError('Gender is required.');
@@ -409,13 +720,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return false;
     }
 
+    if (_documentOcrLoading) {
+      _showError('Please wait while your document is being checked.');
+      return false;
+    }
+
+    if (!_documentVerificationPassed ||
+        !_documentNameMatched ||
+        !_documentDobMatched) {
+      _showError(
+        _documentVerificationMessage.isEmpty
+            ? 'Your document name and date of birth must match your registration details.'
+            : _documentVerificationMessage,
+      );
+      return false;
+    }
+
+    if (_requiresDocumentBack && _documentBack == null) {
+      _showError('Please scan the back side of your $_documentType.');
+      return false;
+    }
+
     if (_selfieWithDocument == null) {
       _showError('Please take a selfie holding your document.');
       return false;
     }
 
-    if (_liveFaceCheck == null) {
-      _showError('Please complete the live face check.');
+    if (_liveFaceCheck == null || !_livenessPassed) {
+      _showError('Complete all live face movements before continuing.');
       return false;
     }
 
@@ -423,6 +755,55 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submitRegistration() async {
+    final finalAge = _dob == null ? null : _calculateAge(_dob!);
+
+    if (_dob == null ||
+        finalAge == null ||
+        finalAge < 18 ||
+        !_isEligibleDob(_dob)) {
+      if (mounted) {
+        setState(() {
+          _dob = null;
+          _age = null;
+          _step = 1;
+        });
+      }
+
+      await _showAgeRestrictionWarning(
+        'Registration has been stopped because you must be at least 18 years old.',
+      );
+
+      return;
+    }
+
+    _age = finalAge;
+
+    if (!_isEligibleDob(_dob)) {
+      _showError('Registration stopped: you must be at least 18 years old.');
+
+      if (mounted) {
+        setState(() => _step = 1);
+      }
+
+      return;
+    }
+
+    if (!_documentVerificationPassed ||
+        !_documentNameMatched ||
+        !_documentDobMatched) {
+      _showError(
+        'Registration stopped: the document name and date of birth must match your registration details.',
+      );
+
+      if (mounted) {
+        setState(() => _step = 5);
+      }
+
+      return;
+    }
+
+    _age = _calculateAge(_dob!);
+
     setState(() => _isLoading = true);
 
     try {
@@ -459,6 +840,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'beard': _beard,
         'zodiac': _zodiac,
         'documentType': _documentType,
+        'documentNameMatched': _documentNameMatched,
+        'documentDobMatched': _documentDobMatched,
+        'documentVerificationPassed': _documentVerificationPassed,
+        'documentOcrCompleted': _documentOcrText.isNotEmpty,
+        'verificationStatus': 'pending_admin_review',
+        'verificationMethod': 'mlkit_name_and_liveness_challenge',
+        'livenessPassed': _livenessPassed,
+        'livenessChallenges': _livenessChallenges,
         'verificationName': {
           'firstName': _firstNameController.text.trim(),
           'middleName': _middleNameController.text.trim(),
@@ -484,7 +873,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       Navigator.of(
         context,
-      ).pushNamedAndRemoveUntil(ZenyaRoutes.root, (_) => false);
+      ).pushNamedAndRemoveUntil(YezorRoutes.root, (_) => false);
     } on FirebaseAuthException catch (error) {
       _showError(error.message ?? 'Registration failed.');
     } catch (_) {
@@ -522,11 +911,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: Container(
         width: double.infinity,
         decoration: const BoxDecoration(
-          gradient: ZenyaColors.backgroundGradient,
+          gradient: YezorColors.backgroundGradient,
         ),
         child: SafeArea(
           child: Column(
@@ -606,7 +995,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           const _StepHeading(
             title: 'Create your account',
-            subtitle: 'Join Zenya and start making meaningful connections.',
+            subtitle: 'Join Yezor and start making meaningful connections.',
           ),
           _SocialSignupButton(
             label: 'Continue with Google',
@@ -619,7 +1008,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             label: 'Continue with Apple',
             icon: const Icon(
               Icons.apple_rounded,
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               size: 25,
             ),
             loading: _socialAuthLoading,
@@ -733,13 +1122,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
           const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.shield_outlined, color: ZenyaColors.primary, size: 17),
+              Icon(Icons.shield_outlined, color: YezorColors.primary, size: 17),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Your account and verification details are kept private and protected.',
                   style: TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontSize: 11.5,
                     height: 1.4,
                     fontWeight: FontWeight.w600,
@@ -761,7 +1150,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           const _StepHeading(
             title: 'Name and personal info',
-            subtitle: 'These details help create a trusted Zenya profile.',
+            subtitle: 'These details help create a trusted Yezor profile.',
           ),
           TextFormField(
             controller: _firstNameController,
@@ -859,7 +1248,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         children: [
           const _StepHeading(
             title: 'Dating preferences',
-            subtitle: 'Choose what you are looking for on Zenya.',
+            subtitle: 'Choose what you are looking for on Yezor.',
           ),
           _MultiSelectSection(
             title: 'Looking for',
@@ -923,11 +1312,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
             title: 'Location and details',
             subtitle: 'Sri Lanka first, then global users.',
           ),
-          _DropdownField(
-            title: 'Country',
+          _CountryPickerField(
             value: _country,
-            options: RegistrationOptions.country,
-            onChanged: (value) => setState(() => _country = value),
+            onChanged: (value) {
+              setState(() => _country = value);
+            },
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -1018,8 +1407,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: isMain
-                              ? ZenyaColors.primary
-                              : ZenyaColors.border,
+                              ? YezorColors.primary
+                              : YezorColors.border,
                           width: isMain ? 2 : 1,
                         ),
                         image: DecorationImage(
@@ -1038,7 +1427,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: isMain
-                              ? ZenyaColors.primary
+                              ? YezorColors.primary
                               : Colors.black.withValues(alpha: 0.7),
                           borderRadius: BorderRadius.circular(100),
                         ),
@@ -1078,13 +1467,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   width: 104,
                   height: 136,
                   decoration: BoxDecoration(
-                    color: ZenyaColors.surface,
+                    color: YezorColors.surface,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: ZenyaColors.border),
+                    border: Border.all(color: YezorColors.border),
                   ),
                   child: const Icon(
                     Icons.add_photo_alternate_outlined,
-                    color: ZenyaColors.primary,
+                    color: YezorColors.primary,
                     size: 34,
                   ),
                 ),
@@ -1107,25 +1496,90 @@ class _RegisterScreenState extends State<RegisterScreen> {
           subtitle:
               'Select your document, scan it with your camera, take a selfie holding the document, then complete a live face check.',
         ),
+        if (_documentOcrLoading || _documentVerificationMessage.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 18),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _documentNameMatched
+                  ? const Color(0xFFEAF8EF)
+                  : YezorColors.surfaceSoft,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: _documentNameMatched
+                    ? const Color(0xFF39A866)
+                    : YezorColors.border,
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_documentOcrLoading)
+                  const SizedBox(
+                    width: 23,
+                    height: 23,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: YezorColors.primary,
+                    ),
+                  )
+                else
+                  Icon(
+                    _documentNameMatched
+                        ? Icons.verified_rounded
+                        : Icons.warning_amber_rounded,
+                    color: _documentNameMatched
+                        ? const Color(0xFF25864B)
+                        : YezorColors.primary,
+                  ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _documentVerificationMessage,
+                    style: TextStyle(
+                      color: _documentNameMatched
+                          ? const Color(0xFF185F35)
+                          : YezorColors.textSecondary,
+                      fontSize: 14,
+                      height: 1.4,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
         _DropdownField(
           title: 'Document type',
           value: _documentType,
           options: RegistrationOptions.documentTypes,
-          onChanged: (value) => setState(() => _documentType = value),
+          onChanged: (value) {
+            setState(() {
+              _documentType = value;
+              _documentFront = null;
+              _documentBack = null;
+              _selfieWithDocument = null;
+              _liveFaceCheck = null;
+              _resetDocumentVerification();
+            });
+          },
         ),
         const SizedBox(height: 16),
         if (_documentType.isNotEmpty) ...[
           _UploadCard(
-            title: 'Scan document front',
-            subtitle: 'Use rear camera',
+            title: 'Scan and verify document front',
+            subtitle: 'Keep the document flat and readable',
             file: _documentFront,
-            onTap: () => _pickVerificationImage('front'),
+            onTap: _scanIdentityDocument,
           ),
           const SizedBox(height: 16),
           if (needsBack)
             _UploadCard(
               title: 'Scan document back',
-              subtitle: 'Use rear camera',
+              subtitle: 'Keep the document flat and readable',
               file: _documentBack,
               onTap: () => _pickVerificationImage('back'),
             ),
@@ -1141,21 +1595,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
             title: 'Live face check',
             subtitle: 'Take a fresh face photo with the front camera',
             file: _liveFaceCheck,
-            onTap: () => _pickVerificationImage('liveFace'),
+            onTap: _startLiveFaceCheck,
           ),
         ],
         const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: ZenyaColors.surface,
+            color: YezorColors.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: ZenyaColors.border),
+            border: Border.all(color: YezorColors.border),
           ),
           child: Text(
             'Verification name: ${_fullName.isEmpty ? 'Not completed' : _fullName}\n'
             'Status after submit: pending\n'
-            'Admin approval required before verified tick appears.',
+            'Your document name must match your registration name. Final approval is completed by Yezor.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
         ),
@@ -1175,12 +1629,12 @@ class _RegisterStepCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 24),
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
+        color: YezorColors.surface,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: ZenyaColors.border),
+        border: Border.all(color: YezorColors.border),
         boxShadow: [
           BoxShadow(
-            color: ZenyaColors.text.withValues(alpha: 0.045),
+            color: YezorColors.text.withValues(alpha: 0.045),
             blurRadius: 28,
             offset: const Offset(0, 12),
           ),
@@ -1207,8 +1661,8 @@ class _RegisterBottomAction extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
       decoration: BoxDecoration(
-        color: ZenyaColors.background.withValues(alpha: 0.96),
-        border: const Border(top: BorderSide(color: ZenyaColors.border)),
+        color: YezorColors.background.withValues(alpha: 0.96),
+        border: const Border(top: BorderSide(color: YezorColors.border)),
       ),
       child: Center(
         child: ConstrainedBox(
@@ -1219,8 +1673,8 @@ class _RegisterBottomAction extends StatelessWidget {
             child: FilledButton(
               onPressed: loading ? null : onPressed,
               style: FilledButton.styleFrom(
-                backgroundColor: ZenyaColors.primary,
-                disabledBackgroundColor: ZenyaColors.primary.withValues(
+                backgroundColor: YezorColors.primary,
+                disabledBackgroundColor: YezorColors.primary.withValues(
                   alpha: 0.38,
                 ),
                 shape: RoundedRectangleBorder(
@@ -1290,7 +1744,7 @@ class _Header extends StatelessWidget {
               Row(
                 children: [
                   Material(
-                    color: ZenyaColors.surface,
+                    color: YezorColors.surface,
                     borderRadius: BorderRadius.circular(16),
                     child: InkWell(
                       onTap: onBack,
@@ -1301,11 +1755,11 @@ class _Header extends StatelessWidget {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: ZenyaColors.border),
+                          border: Border.all(color: YezorColors.border),
                         ),
                         child: const Icon(
                           Icons.arrow_back_rounded,
-                          color: ZenyaColors.text,
+                          color: YezorColors.text,
                           size: 22,
                         ),
                       ),
@@ -1321,7 +1775,7 @@ class _Header extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: ZenyaColors.text,
+                            color: YezorColors.text,
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                             letterSpacing: -0.45,
@@ -1331,7 +1785,7 @@ class _Header extends StatelessWidget {
                         Text(
                           'Step ${step + 1} of 6',
                           style: const TextStyle(
-                            color: ZenyaColors.textMuted,
+                            color: YezorColors.textMuted,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1345,13 +1799,13 @@ class _Header extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: ZenyaColors.primary.withValues(alpha: 0.09),
+                      color: YezorColors.primary.withValues(alpha: 0.09),
                       borderRadius: BorderRadius.circular(100),
                     ),
                     child: Text(
                       '${((progress * 100).round())}%',
                       style: const TextStyle(
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                         fontSize: 12,
                         fontWeight: FontWeight.w900,
                       ),
@@ -1365,8 +1819,8 @@ class _Header extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 6,
-                  backgroundColor: ZenyaColors.border,
-                  color: ZenyaColors.primary,
+                  backgroundColor: YezorColors.border,
+                  color: YezorColors.primary,
                 ),
               ),
             ],
@@ -1393,7 +1847,7 @@ class _SocialSignupButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: ZenyaColors.surfaceElevated,
+      color: YezorColors.surfaceElevated,
       borderRadius: BorderRadius.circular(19),
       child: InkWell(
         onTap: loading ? null : onTap,
@@ -1406,7 +1860,7 @@ class _SocialSignupButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(19),
-              border: Border.all(color: ZenyaColors.borderStrong),
+              border: Border.all(color: YezorColors.borderStrong),
             ),
             child: Row(
               children: [
@@ -1416,7 +1870,7 @@ class _SocialSignupButton extends StatelessWidget {
                     label,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: ZenyaColors.text,
+                      color: YezorColors.text,
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
                       letterSpacing: -0.1,
@@ -1432,13 +1886,13 @@ class _SocialSignupButton extends StatelessWidget {
                             height: 17,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: ZenyaColors.primary,
+                              color: YezorColors.primary,
                             ),
                           ),
                         )
                       : const Icon(
                           Icons.arrow_forward_rounded,
-                          color: ZenyaColors.textMuted,
+                          color: YezorColors.textMuted,
                           size: 18,
                         ),
                 ),
@@ -1461,14 +1915,14 @@ class _GoogleMark extends StatelessWidget {
       height: 24,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: ZenyaColors.surfaceElevated,
+        color: YezorColors.surfaceElevated,
         shape: BoxShape.circle,
-        border: Border.all(color: ZenyaColors.border),
+        border: Border.all(color: YezorColors.border),
       ),
       child: const Text(
         'G',
         style: TextStyle(
-          color: ZenyaColors.primary,
+          color: YezorColors.primary,
           fontSize: 15,
           fontWeight: FontWeight.w900,
         ),
@@ -1484,20 +1938,20 @@ class _AuthDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Row(
       children: [
-        Expanded(child: Divider(color: ZenyaColors.border, height: 1)),
+        Expanded(child: Divider(color: YezorColors.border, height: 1)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 14),
           child: Text(
             'OR CONTINUE WITH EMAIL',
             style: TextStyle(
-              color: ZenyaColors.textMuted,
+              color: YezorColors.textMuted,
               fontSize: 10,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.7,
             ),
           ),
         ),
-        Expanded(child: Divider(color: ZenyaColors.border, height: 1)),
+        Expanded(child: Divider(color: YezorColors.border, height: 1)),
       ],
     );
   }
@@ -1520,7 +1974,7 @@ class _StepHeading extends StatelessWidget {
             width: 44,
             height: 5,
             decoration: BoxDecoration(
-              gradient: ZenyaColors.primaryGradient,
+              gradient: YezorColors.primaryGradient,
               borderRadius: BorderRadius.circular(100),
             ),
           ),
@@ -1528,7 +1982,7 @@ class _StepHeading extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontSize: 28,
               height: 1.04,
               fontWeight: FontWeight.w900,
@@ -1539,7 +1993,7 @@ class _StepHeading extends StatelessWidget {
           Text(
             subtitle,
             style: const TextStyle(
-              color: ZenyaColors.textMuted,
+              color: YezorColors.textMuted,
               fontSize: 13.5,
               height: 1.45,
               fontWeight: FontWeight.w600,
@@ -1547,6 +2001,156 @@ class _StepHeading extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CountryPickerField extends StatelessWidget {
+  const _CountryPickerField({required this.value, required this.onChanged});
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return FormField<String>(
+      initialValue: value,
+      validator: (_) {
+        if (value.trim().isEmpty) {
+          return 'Country is required';
+        }
+
+        return null;
+      },
+      builder: (field) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Material(
+              color: YezorColors.surfaceElevated,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () {
+                  showCountryPicker(
+                    context: context,
+                    showPhoneCode: false,
+                    showSearch: true,
+                    searchAutofocus: true,
+                    showDragHandle: true,
+                    moveAlongWithKeyboard: true,
+                    favorite: const <String>['LK', 'AU'],
+                    countryListTheme: CountryListThemeData(
+                      backgroundColor: YezorColors.background,
+                      textStyle: const TextStyle(
+                        color: YezorColors.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      bottomSheetHeight:
+                          MediaQuery.sizeOf(context).height * 0.78,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(28),
+                      ),
+                      inputDecoration: InputDecoration(
+                        labelText: 'Search countries',
+                        hintText: 'Type a country name',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: YezorColors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: const BorderSide(
+                            color: YezorColors.border,
+                          ),
+                        ),
+                      ),
+                    ),
+                    onSelect: (country) {
+                      onChanged(country.name);
+                      field.didChange(country.name);
+                    },
+                  );
+                },
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 66),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: field.hasError
+                          ? YezorColors.danger
+                          : YezorColors.border,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: const BoxDecoration(
+                          color: YezorColors.surfaceSoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.public_rounded,
+                          color: YezorColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Country',
+                              style: TextStyle(
+                                color: YezorColors.textMuted,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              value.isEmpty ? 'Select country' : value,
+                              style: const TextStyle(
+                                color: YezorColors.text,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: YezorColors.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (field.hasError) ...[
+              const SizedBox(height: 7),
+              Padding(
+                padding: const EdgeInsets.only(left: 13),
+                child: Text(
+                  field.errorText!,
+                  style: const TextStyle(
+                    color: YezorColors.danger,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -1569,7 +2173,7 @@ class _DropdownField extends StatelessWidget {
     return DropdownButtonFormField<String>(
       initialValue: value.isEmpty ? null : value,
       decoration: InputDecoration(labelText: title),
-      dropdownColor: ZenyaColors.surfaceElevated,
+      dropdownColor: YezorColors.surfaceElevated,
       items: options
           .map(
             (option) =>
@@ -1624,12 +2228,12 @@ class _MultiSelectSection extends StatelessWidget {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: isSelected ? ZenyaColors.primary : ZenyaColors.surface,
+                  color: isSelected ? YezorColors.primary : YezorColors.surface,
                   borderRadius: BorderRadius.circular(100),
                   border: Border.all(
                     color: isSelected
-                        ? ZenyaColors.primary
-                        : ZenyaColors.border,
+                        ? YezorColors.primary
+                        : YezorColors.border,
                   ),
                 ),
                 child: Text(
@@ -1637,7 +2241,7 @@ class _MultiSelectSection extends StatelessWidget {
                   style: TextStyle(
                     color: isSelected
                         ? Colors.white
-                        : ZenyaColors.textSecondary,
+                        : YezorColors.textSecondary,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
@@ -1666,7 +2270,7 @@ class _PickerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: ZenyaColors.surfaceElevated,
+      color: YezorColors.surfaceElevated,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -1676,7 +2280,7 @@ class _PickerCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: ZenyaColors.border),
+            border: Border.all(color: YezorColors.border),
           ),
           child: Row(
             children: [
@@ -1685,10 +2289,10 @@ class _PickerCard extends StatelessWidget {
                 height: 42,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: ZenyaColors.primary.withValues(alpha: 0.09),
+                  color: YezorColors.primary.withValues(alpha: 0.09),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(icon, color: ZenyaColors.primary, size: 21),
+                child: Icon(icon, color: YezorColors.primary, size: 21),
               ),
               const SizedBox(width: 13),
               Expanded(
@@ -1698,7 +2302,7 @@ class _PickerCard extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        color: ZenyaColors.textMuted,
+                        color: YezorColors.textMuted,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1707,7 +2311,7 @@ class _PickerCard extends StatelessWidget {
                     Text(
                       value,
                       style: const TextStyle(
-                        color: ZenyaColors.text,
+                        color: YezorColors.text,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1717,7 +2321,7 @@ class _PickerCard extends StatelessWidget {
               ),
               const Icon(
                 Icons.chevron_right_rounded,
-                color: ZenyaColors.textMuted,
+                color: YezorColors.textMuted,
               ),
             ],
           ),
@@ -1750,10 +2354,10 @@ class _UploadCard extends StatelessWidget {
         height: 160,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: ZenyaColors.surface,
+          color: YezorColors.surface,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? ZenyaColors.primary : ZenyaColors.border,
+            color: selected ? YezorColors.primary : YezorColors.border,
           ),
           image: selected
               ? DecorationImage(image: FileImage(file!), fit: BoxFit.cover)
@@ -1773,7 +2377,7 @@ class _UploadCard extends StatelessWidget {
                   selected
                       ? Icons.check_circle_rounded
                       : Icons.camera_alt_rounded,
-                  color: selected ? ZenyaColors.secondary : ZenyaColors.primary,
+                  color: selected ? YezorColors.secondary : YezorColors.primary,
                   size: 32,
                 ),
                 const SizedBox(height: 10),
@@ -1781,7 +2385,7 @@ class _UploadCard extends StatelessWidget {
                   selected ? '$title selected' : title,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: ZenyaColors.textPrimary,
+                    color: YezorColors.textPrimary,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1790,7 +2394,7 @@ class _UploadCard extends StatelessWidget {
                   selected ? 'Tap to retake' : subtitle,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: ZenyaColors.textSecondary,
+                    color: YezorColors.textSecondary,
                     fontSize: 12,
                   ),
                 ),

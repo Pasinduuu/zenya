@@ -1,21 +1,59 @@
 {
   "project_info": {
-    "project_number": "869766199135",
-    "project_id": "zenya-524c0",
-    "storage_bucket": "zenya-524c0.firebasestorage.app"
+    "project_number": "260741615765",
+    "project_id": "yezor-seraph",
+    "storage_bucket": "yezor-seraph.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:869766199135:android:4d47b487abd5cb7afe68ea",
+        "mobilesdk_app_id": "1:260741615765:android:86ab5fde97aebb0cdc0b9c",
         "android_client_info": {
-          "package_name": "au.com.seraphcode.zenya"
+          "package_name": "com.zenya.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyB62YBoSVEEZMFFBeK8bOG2zuGBEpqviIg"
+          "current_key": "AIzaSyCmYi9q5oV-9u2JU3fjFC5k0WWwgr2D0XU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:260741615765:android:1c6e1314130aef1edc0b9c",
+        "android_client_info": {
+          "package_name": "com.zenya.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCmYi9q5oV-9u2JU3fjFC5k0WWwgr2D0XU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:260741615765:android:8449609270e08cb7dc0b9c",
+        "android_client_info": {
+          "package_name": "com.zenya.app.staging"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCmYi9q5oV-9u2JU3fjFC5k0WWwgr2D0XU"
         }
       ],
       "services": {

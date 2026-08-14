@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 import '../../services/discover_service.dart';
 
 class KinkstersScreen extends StatefulWidget {
@@ -312,7 +312,7 @@ class _KinkstersScreenState extends State<KinkstersScreen> {
         _showMessage('Like sent. Chat unlocks only after a match.');
       }
     } catch (error, stackTrace) {
-      debugPrint('ZENYA LIKE UI ERROR: $error');
+      debugPrint('YEZOR LIKE UI ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
 
       _showMessage(error.toString().replaceFirst('Exception: ', ''));
@@ -342,7 +342,7 @@ class _KinkstersScreenState extends State<KinkstersScreen> {
       return _text(user['firstName']);
     }
 
-    return 'Zenya user';
+    return 'Yezor user';
   }
 
   String _meta(Map<String, dynamic> user) {
@@ -373,7 +373,7 @@ class _KinkstersScreenState extends State<KinkstersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       appBar: AppBar(
         title: const Text('Kinksters'),
         actions: [
@@ -390,11 +390,11 @@ class _KinkstersScreenState extends State<KinkstersScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Trending Kinksters', style: ZenyaText.pageTitle),
+                const Text('Trending Kinksters', style: YezorText.pageTitle),
                 const SizedBox(height: 6),
                 const Text(
                   'Popular, active and verified profiles ranked by engagement.',
-                  style: ZenyaText.muted,
+                  style: YezorText.muted,
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
@@ -425,7 +425,7 @@ class _KinkstersScreenState extends State<KinkstersScreen> {
             child: _loading
                 ? const Center(
                     child: CircularProgressIndicator(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                     ),
                   )
                 : _users.isEmpty
@@ -490,10 +490,10 @@ class _KinksterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
+        color: YezorColors.surface,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: ZenyaColors.border),
-        boxShadow: ZenyaShadows.soft,
+        border: Border.all(color: YezorColors.border),
+        boxShadow: YezorShadows.soft,
       ),
       child: Row(
         children: [
@@ -506,10 +506,10 @@ class _KinksterCard extends StatelessWidget {
               height: 170,
               child: photo.isEmpty
                   ? Container(
-                      color: ZenyaColors.surfaceElevated,
+                      color: YezorColors.surfaceElevated,
                       child: const Icon(
                         Icons.person_rounded,
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                         size: 54,
                       ),
                     )
@@ -530,7 +530,7 @@ class _KinksterCard extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          gradient: ZenyaColors.primaryGradient,
+                          gradient: YezorColors.primaryGradient,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -546,7 +546,7 @@ class _KinksterCard extends StatelessWidget {
                       Text(
                         '$score pts',
                         style: const TextStyle(
-                          color: ZenyaColors.primary,
+                          color: YezorColors.primary,
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
                         ),
@@ -554,9 +554,9 @@ class _KinksterCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 9),
-                  Text(name, style: ZenyaText.sectionTitle),
+                  Text(name, style: YezorText.sectionTitle),
                   const SizedBox(height: 4),
-                  Text(meta, style: ZenyaText.muted),
+                  Text(meta, style: YezorText.muted),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 6,
@@ -568,13 +568,13 @@ class _KinksterCard extends StatelessWidget {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: ZenyaColors.primary.withValues(alpha: 0.08),
+                          color: YezorColors.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           badge,
                           style: const TextStyle(
-                            color: ZenyaColors.primary,
+                            color: YezorColors.primary,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                           ),
@@ -618,12 +618,12 @@ class _MiniStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: ZenyaColors.textMuted, size: 15),
+        Icon(icon, color: YezorColors.textMuted, size: 15),
         const SizedBox(width: 4),
         Text(
           value,
           style: const TextStyle(
-            color: ZenyaColors.textMuted,
+            color: YezorColors.textMuted,
             fontSize: 12,
             fontWeight: FontWeight.w800,
           ),
@@ -648,16 +648,16 @@ class _EmptyKinksters extends StatelessWidget {
           children: [
             const Icon(
               Icons.local_fire_department_rounded,
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               size: 58,
             ),
             const SizedBox(height: 14),
-            const Text('No Kinksters yet', style: ZenyaText.sectionTitle),
+            const Text('No Kinksters yet', style: YezorText.sectionTitle),
             const SizedBox(height: 8),
             const Text(
               'As users get likes, views and activity, trending profiles will appear here.',
               textAlign: TextAlign.center,
-              style: ZenyaText.muted,
+              style: YezorText.muted,
             ),
             const SizedBox(height: 18),
             FilledButton(

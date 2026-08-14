@@ -7,8 +7,8 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/theme/zenya_theme.dart';
-import '../../../shared/ui/zenya_components.dart';
+import '../../../core/theme/yezor_theme.dart';
+import '../../../shared/ui/yezor_components.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,12 +18,12 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const Color background = ZenyaColors.background;
-  static const Color card = ZenyaColors.card;
-  static const Color border = ZenyaColors.border;
-  static const Color secondary = ZenyaColors.secondary;
-  static const Color muted = ZenyaColors.textMuted;
-  static const Color danger = ZenyaColors.danger;
+  static const Color background = YezorColors.background;
+  static const Color card = YezorColors.card;
+  static const Color border = YezorColors.border;
+  static const Color secondary = YezorColors.secondary;
+  static const Color muted = YezorColors.textMuted;
+  static const Color danger = YezorColors.danger;
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -279,11 +279,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadProfile() async {
-    debugPrint('ZENYA PROFILE: current user = ${_auth.currentUser?.email}');
-    debugPrint('ZENYA PROFILE: uid = $_uid');
+    debugPrint('YEZOR PROFILE: current user = ${_auth.currentUser?.email}');
+    debugPrint('YEZOR PROFILE: uid = $_uid');
 
     if (_uid.isEmpty) {
-      debugPrint('ZENYA PROFILE ERROR: Firebase currentUser is null.');
+      debugPrint('YEZOR PROFILE ERROR: Firebase currentUser is null.');
       if (mounted) {
         setState(() => _loading = false);
       }
@@ -295,7 +295,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         setState(() => _loading = true);
       }
 
-      debugPrint('ZENYA PROFILE: requesting users/$_uid');
+      debugPrint('YEZOR PROFILE: requesting users/$_uid');
 
       final userSnapshot = await _db
           .collection('users')
@@ -310,11 +310,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             },
           );
 
-      debugPrint('ZENYA PROFILE: document exists = ${userSnapshot.exists}');
-      debugPrint('ZENYA PROFILE: document data = ${userSnapshot.data()}');
+      debugPrint('YEZOR PROFILE: document exists = ${userSnapshot.exists}');
+      debugPrint('YEZOR PROFILE: document data = ${userSnapshot.data()}');
 
       if (!userSnapshot.exists) {
-        debugPrint('ZENYA PROFILE ERROR: users/$_uid does not exist.');
+        debugPrint('YEZOR PROFILE ERROR: users/$_uid does not exist.');
         if (mounted) {
           setState(() => _loading = false);
         }
@@ -914,7 +914,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       top: Radius.circular(34),
                     ),
                     border: Border.fromBorderSide(
-                      BorderSide(color: ZenyaColors.border),
+                      BorderSide(color: YezorColors.border),
                     ),
                   ),
                   child: Column(
@@ -924,7 +924,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         height: 5,
                         margin: const EdgeInsets.only(top: 12),
                         decoration: BoxDecoration(
-                          color: ZenyaColors.border,
+                          color: YezorColors.border,
                           borderRadius: BorderRadius.circular(20),
                         ),
                       ),
@@ -944,7 +944,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       Text(
                                         'Edit Profile',
                                         style: TextStyle(
-                                          color: ZenyaColors.text,
+                                          color: YezorColors.text,
                                           fontSize: 25,
                                           fontWeight: FontWeight.w900,
                                         ),
@@ -953,7 +953,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       Text(
                                         'Keep your profile updated for better matches.',
                                         style: TextStyle(
-                                          color: ZenyaColors.textMuted,
+                                          color: YezorColors.textMuted,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                         ),
@@ -966,7 +966,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       Navigator.of(sheetContext).pop(),
                                   icon: const Icon(
                                     Icons.close_rounded,
-                                    color: ZenyaColors.text,
+                                    color: YezorColors.text,
                                   ),
                                 ),
                               ],
@@ -983,7 +983,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               child: FilledButton(
                                 onPressed: _saving ? null : _saveProfile,
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: ZenyaColors.secondary,
+                                  backgroundColor: YezorColors.secondary,
                                   foregroundColor: Colors.black,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(17),
@@ -1024,9 +1024,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: ZenyaColors.card,
+        color: YezorColors.card,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: ZenyaColors.border),
+        border: Border.all(color: YezorColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1034,7 +1034,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Text(
             'Profile Photos',
             style: TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontSize: 19,
               fontWeight: FontWeight.w900,
             ),
@@ -1043,7 +1043,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Text(
             'Add up to 6 photos. Your main photo appears first on Discover.',
             style: TextStyle(
-              color: ZenyaColors.textMuted,
+              color: YezorColors.textMuted,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -1067,17 +1067,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       width: 104,
                       height: 124,
                       decoration: BoxDecoration(
-                        color: ZenyaColors.background,
+                        color: YezorColors.background,
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: ZenyaColors.primary,
+                          color: YezorColors.primary,
                           width: 1.4,
                         ),
                       ),
                       child: _uploadingPhoto
                           ? const Center(
                               child: CircularProgressIndicator(
-                                color: ZenyaColors.primary,
+                                color: YezorColors.primary,
                                 strokeWidth: 2,
                               ),
                             )
@@ -1086,14 +1086,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               children: [
                                 Icon(
                                   Icons.add_photo_alternate_rounded,
-                                  color: ZenyaColors.primary,
+                                  color: YezorColors.primary,
                                   size: 30,
                                 ),
                                 SizedBox(height: 8),
                                 Text(
                                   'Add',
                                   style: TextStyle(
-                                    color: ZenyaColors.primary,
+                                    color: YezorColors.primary,
                                     fontWeight: FontWeight.w900,
                                   ),
                                 ),
@@ -1123,8 +1123,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                             color: isMain
-                                ? ZenyaColors.primary
-                                : ZenyaColors.border,
+                                ? YezorColors.primary
+                                : YezorColors.border,
                             width: isMain ? 2 : 1,
                           ),
                         ),
@@ -1140,7 +1140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: ZenyaColors.primary,
+                            color: YezorColors.primary,
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: const Text(
@@ -1170,7 +1170,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           child: const Icon(
                             Icons.close_rounded,
-                            color: ZenyaColors.text,
+                            color: YezorColors.text,
                             size: 18,
                           ),
                         ),
@@ -1196,7 +1196,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               'Set main',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: ZenyaColors.text,
+                                color: YezorColors.text,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -1228,7 +1228,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Text(
             _labelFromKey(key),
             style: const TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontSize: 13,
               fontWeight: FontWeight.w900,
             ),
@@ -1242,7 +1242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               keyboardType: key == 'age' || key == 'phone'
                   ? TextInputType.number
                   : TextInputType.text,
-              style: const TextStyle(color: ZenyaColors.text),
+              style: const TextStyle(color: YezorColors.text),
               decoration: _inputDecoration(_labelFromKey(key)),
             )
           else
@@ -1260,9 +1260,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   vertical: 15,
                 ),
                 decoration: BoxDecoration(
-                  color: ZenyaColors.card,
+                  color: YezorColors.card,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: ZenyaColors.border),
+                  border: Border.all(color: YezorColors.border),
                 ),
                 child: Row(
                   children: [
@@ -1272,7 +1272,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ? 'Select ${_labelFromKey(key)}'
                             : _value(key),
                         style: TextStyle(
-                          color: _value(key).isEmpty ? muted : ZenyaColors.text,
+                          color: _value(key).isEmpty ? muted : YezorColors.text,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1280,7 +1280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      color: ZenyaColors.secondary,
+                      color: YezorColors.secondary,
                     ),
                   ],
                 ),
@@ -1300,7 +1300,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: ZenyaColors.surface,
+      backgroundColor: YezorColors.surface,
       isScrollControlled: true,
       builder: (selectionContext) {
         return StatefulBuilder(
@@ -1320,7 +1320,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: Text(
                             'Select ${_labelFromKey(key)}',
                             style: const TextStyle(
-                              color: ZenyaColors.text,
+                              color: YezorColors.text,
                               fontSize: 20,
                               fontWeight: FontWeight.w900,
                             ),
@@ -1330,7 +1330,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           onPressed: () => Navigator.of(selectionContext).pop(),
                           icon: const Icon(
                             Icons.close_rounded,
-                            color: ZenyaColors.text,
+                            color: YezorColors.text,
                           ),
                         ),
                       ],
@@ -1392,7 +1392,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         style: TextStyle(
                                           color: isSelected
                                               ? Colors.black
-                                              : ZenyaColors.text,
+                                              : YezorColors.text,
                                           fontWeight: FontWeight.w900,
                                         ),
                                       ),
@@ -1420,7 +1420,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             onPressed: () =>
                                 Navigator.of(selectionContext).pop(),
                             style: FilledButton.styleFrom(
-                              backgroundColor: ZenyaColors.secondary,
+                              backgroundColor: YezorColors.secondary,
                               foregroundColor: Colors.black,
                             ),
                             child: const Text(
@@ -1443,17 +1443,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   InputDecoration _inputDecoration(String hint) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: const TextStyle(color: ZenyaColors.textMuted),
+      hintStyle: const TextStyle(color: YezorColors.textMuted),
       filled: true,
       fillColor: card,
       contentPadding: const EdgeInsets.all(14),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: ZenyaColors.border),
+        borderSide: const BorderSide(color: YezorColors.border),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: ZenyaColors.primary),
+        borderSide: const BorderSide(color: YezorColors.primary),
       ),
     );
   }
@@ -1566,9 +1566,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             children: [
               const Expanded(
-                child: Text('Profile', style: ZenyaText.pageTitle),
+                child: Text('Profile', style: YezorText.pageTitle),
               ),
-              ZenyaIconButton(
+              YezorIconButton(
                 icon: Icons.settings_outlined,
                 onTap: _openEditProfile,
               ),
@@ -1580,9 +1580,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             width: double.infinity,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: ZenyaColors.surfaceElevated,
-              borderRadius: BorderRadius.circular(ZenyaRadius.xl),
-              boxShadow: ZenyaShadows.card,
+              color: YezorColors.surfaceElevated,
+              borderRadius: BorderRadius.circular(YezorRadius.xl),
+              boxShadow: YezorShadows.card,
             ),
             child: Stack(
               fit: StackFit.expand,
@@ -1620,11 +1620,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.92),
                         shape: BoxShape.circle,
-                        boxShadow: ZenyaShadows.soft,
+                        boxShadow: YezorShadows.soft,
                       ),
                       child: const Icon(
                         Icons.edit_rounded,
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                       ),
                     ),
                   ),
@@ -1654,7 +1654,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(width: 8),
                             const Icon(
                               Icons.verified_rounded,
-                              color: ZenyaColors.verified,
+                              color: YezorColors.verified,
                               size: 24,
                             ),
                           ],
@@ -1670,7 +1670,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      ZenyaGradientButton(
+                      YezorGradientButton(
                         label: 'Edit profile',
                         icon: Icons.auto_awesome_rounded,
                         onTap: _openEditProfile,
@@ -1688,14 +1688,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _heroInitial() {
     return Container(
-      decoration: const BoxDecoration(gradient: ZenyaColors.softGradient),
+      decoration: const BoxDecoration(gradient: YezorColors.softGradient),
       child: Center(
         child: Container(
           width: 128,
           height: 128,
           decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            gradient: ZenyaColors.primaryGradient,
+            gradient: YezorColors.primaryGradient,
           ),
           alignment: Alignment.center,
           child: Text(
@@ -1714,7 +1714,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _completionCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
-      child: ZenyaCard(
+      child: YezorCard(
         onTap: _openEditProfile,
         child: Row(
           children: [
@@ -1730,8 +1730,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: CircularProgressIndicator(
                       value: _profileCompletion,
                       strokeWidth: 6,
-                      color: ZenyaColors.primary,
-                      backgroundColor: ZenyaColors.border,
+                      color: YezorColors.primary,
+                      backgroundColor: YezorColors.border,
                       strokeCap: StrokeCap.round,
                     ),
                   ),
@@ -1739,7 +1739,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     '${(_profileCompletion * 100).round()}%',
                     maxLines: 1,
                     style: const TextStyle(
-                      color: ZenyaColors.text,
+                      color: YezorColors.text,
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
                       height: 1,
@@ -1755,19 +1755,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Text(
                     'Make your profile stand out',
-                    style: ZenyaText.cardTitle,
+                    style: YezorText.cardTitle,
                   ),
                   SizedBox(height: 5),
                   Text(
                     'Complete your profile to improve your match quality.',
-                    style: ZenyaText.muted,
+                    style: YezorText.muted,
                   ),
                 ],
               ),
             ),
             const Icon(
               Icons.arrow_forward_ios_rounded,
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               size: 17,
             ),
           ],
@@ -1784,14 +1784,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             children: [
               const Expanded(
-                child: Text('Your photos', style: ZenyaText.sectionTitle),
+                child: Text('Your photos', style: YezorText.sectionTitle),
               ),
               TextButton(
                 onPressed: _openEditProfile,
                 child: const Text(
                   'Manage',
                   style: TextStyle(
-                    color: ZenyaColors.primary,
+                    color: YezorColors.primary,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -1815,23 +1815,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: _openEditProfile,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: ZenyaColors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(ZenyaRadius.lg),
-                      border: Border.all(color: ZenyaColors.borderStrong),
+                      color: YezorColors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(YezorRadius.lg),
+                      border: Border.all(color: YezorColors.borderStrong),
                     ),
                     child: const Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
                           Icons.add_rounded,
-                          color: ZenyaColors.primary,
+                          color: YezorColors.primary,
                           size: 30,
                         ),
                         SizedBox(height: 6),
                         Text(
                           'Add photo',
                           style: TextStyle(
-                            color: ZenyaColors.primary,
+                            color: YezorColors.primary,
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                           ),
@@ -1850,16 +1850,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   fit: StackFit.expand,
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(ZenyaRadius.lg),
+                      borderRadius: BorderRadius.circular(YezorRadius.lg),
                       child: Image.network(photo, fit: BoxFit.cover),
                     ),
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(ZenyaRadius.lg),
+                        borderRadius: BorderRadius.circular(YezorRadius.lg),
                         border: Border.all(
                           color: index == 0
-                              ? ZenyaColors.primary
-                              : ZenyaColors.border,
+                              ? YezorColors.primary
+                              : YezorColors.border,
                           width: index == 0 ? 2 : 1,
                         ),
                       ),
@@ -1874,9 +1874,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            gradient: ZenyaColors.primaryGradient,
+                            gradient: YezorColors.primaryGradient,
                             borderRadius: BorderRadius.circular(
-                              ZenyaRadius.pill,
+                              YezorRadius.pill,
                             ),
                           ),
                           child: const Text(
@@ -1902,7 +1902,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _infoCard(String title, IconData icon, Widget child) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
-      child: ZenyaCard(
+      child: YezorCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1912,13 +1912,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: ZenyaColors.primary.withValues(alpha: 0.10),
+                    color: YezorColors.primary.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(icon, color: ZenyaColors.primary, size: 20),
+                  child: Icon(icon, color: YezorColors.primary, size: 20),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Text(title, style: ZenyaText.sectionTitle)),
+                Expanded(child: Text(title, style: YezorText.sectionTitle)),
               ],
             ),
             const SizedBox(height: 18),
@@ -1933,14 +1933,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final clean = items.where((item) => item != 'Not added').toList();
 
     if (clean.isEmpty) {
-      return const Text('Nothing added yet.', style: ZenyaText.muted);
+      return const Text('Nothing added yet.', style: YezorText.muted);
     }
 
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: clean
-          .map((item) => ZenyaChip(label: item, active: true))
+          .map((item) => YezorChip(label: item, active: true))
           .toList(),
     );
   }
@@ -1958,16 +1958,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _profile?['about'],
               'Tell people a little more about yourself.',
             ]),
-            style: ZenyaText.body,
+            style: YezorText.body,
           ),
           const SizedBox(height: 22),
-          const Text("I'm into", style: ZenyaText.cardTitle),
+          const Text("I'm into", style: YezorText.cardTitle),
           const SizedBox(height: 10),
           _chipWrap(
             _displayArray(_profile?['interests'] ?? _profile?['sexuality']),
           ),
           const SizedBox(height: 22),
-          const Text("I'm looking for", style: ZenyaText.cardTitle),
+          const Text("I'm looking for", style: YezorText.cardTitle),
           const SizedBox(height: 10),
           _chipWrap(_displayArray(_profile?['lookingFor'])),
         ],
@@ -2084,7 +2084,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 36),
       child: Column(
         children: [
-          ZenyaGradientButton(
+          YezorGradientButton(
             label: 'Edit profile',
             icon: Icons.edit_rounded,
             onTap: _openEditProfile,
@@ -2114,18 +2114,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(
-        backgroundColor: ZenyaColors.background,
+        backgroundColor: YezorColors.background,
         body: Center(
-          child: CircularProgressIndicator(color: ZenyaColors.primary),
+          child: CircularProgressIndicator(color: YezorColors.primary),
         ),
       );
     }
 
     if (_profile == null) {
       return Scaffold(
-        backgroundColor: ZenyaColors.background,
+        backgroundColor: YezorColors.background,
         body: SafeArea(
-          child: ZenyaEmptyState(
+          child: YezorEmptyState(
             icon: Icons.person_off_outlined,
             title: 'Profile unavailable',
             message: 'We could not load your profile right now.',
@@ -2137,9 +2137,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: RefreshIndicator(
-        color: ZenyaColors.primary,
+        color: YezorColors.primary,
         onRefresh: _loadProfile,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(
@@ -2267,7 +2267,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
+      SnackBar(backgroundColor: YezorColors.surface, content: Text(message)),
     );
   }
 }
@@ -2289,14 +2289,14 @@ class _ModernDetail extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(child: Text(label, style: ZenyaText.label)),
+            Expanded(child: Text(label, style: YezorText.label)),
             const SizedBox(width: 16),
             Flexible(
               child: Text(
                 value.isEmpty ? 'Not added' : value,
                 textAlign: TextAlign.right,
                 style: const TextStyle(
-                  color: ZenyaColors.text,
+                  color: YezorColors.text,
                   fontSize: 14,
                   fontWeight: FontWeight.w900,
                 ),
@@ -2306,7 +2306,7 @@ class _ModernDetail extends StatelessWidget {
         ),
         if (!last) ...[
           const SizedBox(height: 14),
-          const Divider(height: 1, color: ZenyaColors.border),
+          const Divider(height: 1, color: YezorColors.border),
           const SizedBox(height: 14),
         ],
       ],

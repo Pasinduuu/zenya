@@ -4,9 +4,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 
 import '../../services/instant_chat_service.dart';
+import '../../services/secure_instant_room_service.dart';
 
 class InstantChatRoomScreen extends StatefulWidget {
   const InstantChatRoomScreen({
@@ -27,16 +28,18 @@ class InstantChatRoomScreen extends StatefulWidget {
 }
 
 class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
-  static const Color danger = ZenyaColors.danger;
+  static const Color danger = YezorColors.danger;
 
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
   final _service = InstantChatService.instance;
+  final _secureRoomService = SecureInstantRoomService();
 
   final _messageController = TextEditingController();
   final _scrollController = ScrollController();
 
   Timer? _typingTimer;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _roomSubscription;
 
   bool _chatEnded = false;
   bool _otherTyping = false;
@@ -48,43 +51,61 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
   @override
   void initState() {
     super.initState();
-    _listenToChat();
-    _markAsRead();
-    _markIncomingMessagesSeen();
+    _validateRoomAndStart();
   }
 
   @override
   void dispose() {
     _typingTimer?.cancel();
+    _roomSubscription?.cancel();
     _updateTyping(false);
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
+  Future<void> _validateRoomAndStart() async {
+    try {
+      await _secureRoomService.requireActiveMembership(widget.chatId);
+
+      if (!mounted) return;
+
+      _listenToChat();
+      await _markAsRead();
+      await _markIncomingMessagesSeen();
+    } catch (error) {
+      if (!mounted) return;
+
+      _showMessage(error.toString().replaceFirst('Exception: ', ''));
+
+      Navigator.of(context).pop();
+    }
+  }
+
   void _listenToChat() {
-    _db.collection('instantChats').doc(widget.chatId).snapshots().listen((
-      snapshot,
-    ) {
-      if (!snapshot.exists || !mounted) return;
+    _roomSubscription = _db
+        .collection('instantChats')
+        .doc(widget.chatId)
+        .snapshots()
+        .listen((snapshot) {
+          if (!snapshot.exists || !mounted) return;
 
-      final data = snapshot.data() ?? {};
-      final typing = data['typing'];
+          final data = snapshot.data() ?? {};
+          final typing = data['typing'];
 
-      setState(() {
-        _chatEnded = data['status'] == 'ended' || data['status'] == 'blocked';
-        _otherTyping = typing is Map && typing[widget.otherUserId] == true;
-      });
-    });
+          setState(() {
+            _chatEnded =
+                data['status'] == 'ended' || data['status'] == 'blocked';
+            _otherTyping = typing is Map && typing[widget.otherUserId] == true;
+          });
+        });
   }
 
   Future<void> _markAsRead() async {
     if (_uid.isEmpty) return;
 
     try {
-      await _db.collection('instantChats').doc(widget.chatId).update({
-        'unreadCounts.$_uid': 0,
-      });
+      await _secureRoomService.markRoomRead(widget.chatId);
     } catch (_) {}
   }
 
@@ -92,24 +113,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
     if (_uid.isEmpty) return;
 
     try {
-      final snap = await _db
-          .collection('instantChats')
-          .doc(widget.chatId)
-          .collection('messages')
-          .where('receiverId', isEqualTo: _uid)
-          .where('seen', isEqualTo: false)
-          .get();
-
-      final batch = _db.batch();
-
-      for (final message in snap.docs) {
-        batch.update(message.reference, {
-          'seen': true,
-          'seenAt': FieldValue.serverTimestamp(),
-        });
-      }
-
-      await batch.commit();
+      await _secureRoomService.markIncomingMessagesSeen(widget.chatId);
     } catch (_) {}
   }
 
@@ -117,10 +121,10 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
     if (_uid.isEmpty || _chatEnded) return;
 
     try {
-      await _db.collection('instantChats').doc(widget.chatId).update({
-        'typing.$_uid': isTyping,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      await _secureRoomService.updateTyping(
+        roomId: widget.chatId,
+        isTyping: isTyping,
+      );
     } catch (_) {}
   }
 
@@ -135,41 +139,31 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
   }
 
   Future<void> _sendMessage() async {
-    final message = _messageController.text.trim();
+    final rawMessage = _messageController.text;
 
-    if (_uid.isEmpty || message.isEmpty || _chatEnded || _sending) return;
+    if (_uid.isEmpty || rawMessage.trim().isEmpty || _chatEnded || _sending) {
+      return;
+    }
 
     setState(() => _sending = true);
 
-    _messageController.clear();
-
     try {
+      await _secureRoomService.sendTextMessage(
+        roomId: widget.chatId,
+        receiverId: widget.otherUserId,
+        rawMessage: rawMessage,
+      );
+
+      _messageController.clear();
       await _updateTyping(false);
-
-      final chatRef = _db.collection('instantChats').doc(widget.chatId);
-
-      await chatRef.collection('messages').add({
-        'text': message,
-        'senderId': _uid,
-        'receiverId': widget.otherUserId,
-        'createdAt': FieldValue.serverTimestamp(),
-        'seen': false,
-        'seenAt': null,
-        'type': 'text',
-      });
-
-      await chatRef.update({
-        'lastMessage': message,
-        'lastMessageAt': FieldValue.serverTimestamp(),
-        'lastMessageSenderId': _uid,
-        'typing.$_uid': false,
-        'unreadCounts.${widget.otherUserId}': FieldValue.increment(1),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
     } catch (error) {
-      _showMessage('Message failed.');
+      final message = error.toString().replaceFirst('Exception: ', '');
+
+      _showMessage(message);
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() => _sending = false);
+      }
     }
   }
 
@@ -277,7 +271,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: ZenyaColors.surface,
+          backgroundColor: YezorColors.surface,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26),
@@ -285,26 +279,26 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
           title: Text(
             title,
             style: const TextStyle(
-              color: ZenyaColors.textPrimary,
+              color: YezorColors.textPrimary,
               fontWeight: FontWeight.w900,
             ),
           ),
           content: Text(
             message,
-            style: const TextStyle(color: ZenyaColors.textMuted),
+            style: const TextStyle(color: YezorColors.textMuted),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text(
                 'Cancel',
-                style: TextStyle(color: ZenyaColors.textMuted),
+                style: TextStyle(color: YezorColors.textMuted),
               ),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(
-                backgroundColor: destructive ? danger : ZenyaColors.primary,
+                backgroundColor: destructive ? danger : YezorColors.primary,
               ),
               child: Text(actionText),
             ),
@@ -316,7 +310,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
+      SnackBar(backgroundColor: YezorColors.surface, content: Text(message)),
     );
   }
 
@@ -346,7 +340,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
         .snapshots();
 
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -371,17 +365,17 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
               margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
               decoration: BoxDecoration(
-                color: ZenyaColors.primary.withValues(alpha: 0.07),
+                color: YezorColors.primary.withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: ZenyaColors.primary.withValues(alpha: 0.12),
+                  color: YezorColors.primary.withValues(alpha: 0.12),
                 ),
               ),
               child: const Row(
                 children: [
                   Icon(
                     Icons.lock_outline_rounded,
-                    color: ZenyaColors.primary,
+                    color: YezorColors.primary,
                     size: 17,
                   ),
                   SizedBox(width: 8),
@@ -389,7 +383,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
                     child: Text(
                       'Temporary chat. Stay respectful and protect your privacy.',
                       style: TextStyle(
-                        color: ZenyaColors.textSecondary,
+                        color: YezorColors.textSecondary,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -406,7 +400,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
                     return const Center(
                       child: Text(
                         'Could not load messages.',
-                        style: TextStyle(color: ZenyaColors.textMuted),
+                        style: TextStyle(color: YezorColors.textMuted),
                       ),
                     );
                   }
@@ -414,7 +408,7 @@ class _InstantChatRoomScreenState extends State<InstantChatRoomScreen> {
                   if (!snapshot.hasData) {
                     return const Center(
                       child: CircularProgressIndicator(
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                       ),
                     );
                   }
@@ -478,9 +472,9 @@ class _VideoCallPreview extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
+        color: YezorColors.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: ZenyaColors.border),
+        border: Border.all(color: YezorColors.border),
       ),
       child: Column(
         children: [
@@ -489,22 +483,22 @@ class _VideoCallPreview extends StatelessWidget {
             width: double.infinity,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: ZenyaColors.textPrimary.withValues(alpha: 0.08),
+              color: YezorColors.textPrimary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(22),
             ),
             child: const Icon(
               Icons.videocam_rounded,
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               size: 64,
             ),
           ),
           const SizedBox(height: 12),
-          Text('Video chat with $name', style: ZenyaText.sectionTitle),
+          Text('Video chat with $name', style: YezorText.sectionTitle),
           const SizedBox(height: 6),
           const Text(
             'Video call room is ready. Next step is connecting Agora live video engine.',
             textAlign: TextAlign.center,
-            style: ZenyaText.muted,
+            style: YezorText.muted,
           ),
           const SizedBox(height: 14),
           FilledButton.icon(
@@ -538,7 +532,7 @@ class _Header extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 12, 14, 12),
       decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: ZenyaColors.border)),
+        border: Border(bottom: BorderSide(color: YezorColors.border)),
       ),
       child: Row(
         children: [
@@ -546,7 +540,7 @@ class _Header extends StatelessWidget {
             onPressed: onBack,
             icon: const Icon(
               Icons.arrow_back_ios_new_rounded,
-              color: ZenyaColors.textPrimary,
+              color: YezorColors.textPrimary,
             ),
           ),
           Expanded(
@@ -557,7 +551,7 @@ class _Header extends StatelessWidget {
                   name.isEmpty ? 'Instant Chat' : name,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: ZenyaColors.textPrimary,
+                    color: YezorColors.textPrimary,
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
                   ),
@@ -571,10 +565,10 @@ class _Header extends StatelessWidget {
                       : 'Instant chat',
                   style: TextStyle(
                     color: otherTyping
-                        ? ZenyaColors.primary
+                        ? YezorColors.primary
                         : chatEnded
-                        ? ZenyaColors.textMuted
-                        : ZenyaColors.primary,
+                        ? YezorColors.textMuted
+                        : YezorColors.primary,
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                   ),
@@ -587,13 +581,13 @@ class _Header extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                border: Border.all(color: ZenyaColors.border),
+                border: Border.all(color: YezorColors.border),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Text(
                 'End',
                 style: TextStyle(
-                  color: ZenyaColors.textPrimary,
+                  color: YezorColors.textPrimary,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -627,14 +621,14 @@ class _ActionBar extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: const BoxDecoration(
-            color: ZenyaColors.surface,
-            border: Border(bottom: BorderSide(color: ZenyaColors.border)),
+            color: YezorColors.surface,
+            border: Border(bottom: BorderSide(color: YezorColors.border)),
           ),
           child: Row(
             children: [
               _ActionButton(
                 label: 'Add as Match',
-                color: ZenyaColors.primary,
+                color: YezorColors.primary,
                 textColor: Colors.black,
                 onTap: onAddAsMatch,
               ),
@@ -643,14 +637,14 @@ class _ActionBar extends StatelessWidget {
                 label: 'Report',
                 color: Colors.transparent,
                 textColor: Colors.white,
-                borderColor: ZenyaColors.border,
+                borderColor: YezorColors.border,
                 onTap: onReport,
               ),
               const SizedBox(width: 8),
               _ActionButton(
                 label: 'Block',
-                color: ZenyaColors.danger.withValues(alpha: 0.18),
-                textColor: ZenyaColors.danger,
+                color: YezorColors.danger.withValues(alpha: 0.18),
+                textColor: YezorColors.danger,
                 onTap: onBlock,
               ),
             ],
@@ -733,19 +727,19 @@ class _MessageBubble extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 290),
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
               decoration: BoxDecoration(
-                color: isMine ? ZenyaColors.primary : ZenyaColors.surface,
+                color: isMine ? YezorColors.primary : YezorColors.surface,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(20),
                   topRight: const Radius.circular(20),
                   bottomLeft: Radius.circular(isMine ? 20 : 5),
                   bottomRight: Radius.circular(isMine ? 5 : 20),
                 ),
-                border: isMine ? null : Border.all(color: ZenyaColors.border),
+                border: isMine ? null : Border.all(color: YezorColors.border),
               ),
               child: Text(
                 text,
                 style: TextStyle(
-                  color: isMine ? Colors.white : ZenyaColors.textPrimary,
+                  color: isMine ? Colors.white : YezorColors.textPrimary,
                   fontSize: 15,
                   height: 1.4,
                   fontWeight: FontWeight.w600,
@@ -756,7 +750,7 @@ class _MessageBubble extends StatelessWidget {
             Text(
               isMine ? '$time  ${seen ? '✓✓ Seen' : '✓ Sent'}' : time,
               style: const TextStyle(
-                color: ZenyaColors.textMuted,
+                color: YezorColors.textMuted,
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
@@ -786,7 +780,7 @@ class _InputBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: ZenyaColors.border)),
+        border: Border(top: BorderSide(color: YezorColors.border)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -797,23 +791,23 @@ class _InputBar extends StatelessWidget {
               onChanged: onChanged,
               minLines: 1,
               maxLines: 5,
-              style: const TextStyle(color: ZenyaColors.textPrimary),
+              style: const TextStyle(color: YezorColors.textPrimary),
               decoration: InputDecoration(
                 hintText: 'Type a message...',
-                hintStyle: const TextStyle(color: ZenyaColors.textMuted),
+                hintStyle: const TextStyle(color: YezorColors.textMuted),
                 filled: true,
-                fillColor: ZenyaColors.surface,
+                fillColor: YezorColors.surface,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 13,
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
-                  borderSide: const BorderSide(color: ZenyaColors.border),
+                  borderSide: const BorderSide(color: YezorColors.border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
-                  borderSide: const BorderSide(color: ZenyaColors.primary),
+                  borderSide: const BorderSide(color: YezorColors.primary),
                 ),
               ),
             ),
@@ -825,7 +819,7 @@ class _InputBar extends StatelessWidget {
               width: 49,
               height: 49,
               decoration: const BoxDecoration(
-                color: ZenyaColors.primary,
+                color: YezorColors.primary,
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
@@ -857,13 +851,13 @@ class _EndedBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 28),
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: ZenyaColors.border)),
+        border: Border(top: BorderSide(color: YezorColors.border)),
       ),
       child: Column(
         children: [
           const Text(
             'This instant chat has ended.',
-            style: TextStyle(color: ZenyaColors.textMuted),
+            style: TextStyle(color: YezorColors.textMuted),
           ),
           const SizedBox(height: 12),
           GestureDetector(
@@ -871,7 +865,7 @@ class _EndedBox extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
               decoration: BoxDecoration(
-                color: ZenyaColors.primary,
+                color: YezorColors.primary,
                 borderRadius: BorderRadius.circular(18),
               ),
               child: const Text(
@@ -901,7 +895,7 @@ class _EmptyMessages extends StatelessWidget {
           Text(
             'Start instant chat 👋',
             style: TextStyle(
-              color: ZenyaColors.textPrimary,
+              color: YezorColors.textPrimary,
               fontSize: 24,
               fontWeight: FontWeight.w900,
             ),
@@ -909,7 +903,7 @@ class _EmptyMessages extends StatelessWidget {
           SizedBox(height: 10),
           Text(
             'Say hello and keep it respectful.',
-            style: TextStyle(color: ZenyaColors.textMuted),
+            style: TextStyle(color: YezorColors.textMuted),
           ),
         ],
       ),

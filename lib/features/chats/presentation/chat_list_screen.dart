@@ -4,8 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/zenya_theme.dart';
-import '../../../shared/ui/zenya_components.dart';
+import '../../../core/theme/yezor_theme.dart';
+import '../../../shared/ui/yezor_components.dart';
 
 import '../../instant_chat/presentation/screens/instant_chat_room_screen.dart';
 import '../../instant_chat/presentation/screens/instant_chat_screen.dart';
@@ -294,19 +294,19 @@ class _ChatListScreenState extends State<ChatListScreen> {
     final visibleInstant = _activeTab == 'matches' ? [] : _instantChats;
 
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-              child: ZenyaHeader(
+              child: YezorHeader(
                 title: 'Chats',
                 subtitle: _totalUnread > 0
                     ? '$_totalUnread unread message${_totalUnread == 1 ? '' : 's'} waiting for you.'
                     : 'Your conversations and new connections.',
-                trailing: ZenyaIconButton(
+                trailing: YezorIconButton(
                   icon: Icons.add_comment_rounded,
                   onTap: _openInstantChat,
                 ),
@@ -328,7 +328,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
               child: _loading
                   ? const Center(
                       child: CircularProgressIndicator(
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                       ),
                     )
                   : _matches.isEmpty && _instantChats.isEmpty
@@ -337,7 +337,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       onInstant: _openInstantChat,
                     )
                   : RefreshIndicator(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                       onRefresh: () async {
                         await Future<void>.delayed(
                           const Duration(milliseconds: 450),
@@ -455,9 +455,9 @@ class _ModernChatTabs extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 18),
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: ZenyaColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(ZenyaRadius.lg),
-        border: Border.all(color: ZenyaColors.border),
+        color: YezorColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(YezorRadius.lg),
+        border: Border.all(color: YezorColors.border),
       ),
       child: Row(
         children: [
@@ -515,10 +515,10 @@ class _ModernTabButton extends StatelessWidget {
           curve: Curves.easeOutCubic,
           height: 44,
           decoration: BoxDecoration(
-            gradient: active ? ZenyaColors.primaryGradient : null,
+            gradient: active ? YezorColors.primaryGradient : null,
             color: active ? null : Colors.transparent,
-            borderRadius: BorderRadius.circular(ZenyaRadius.md),
-            boxShadow: active ? ZenyaShadows.soft : null,
+            borderRadius: BorderRadius.circular(YezorRadius.md),
+            boxShadow: active ? YezorShadows.soft : null,
           ),
           alignment: Alignment.center,
           child: Row(
@@ -527,7 +527,7 @@ class _ModernTabButton extends StatelessWidget {
               AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 220),
                 style: TextStyle(
-                  color: active ? Colors.white : ZenyaColors.textSecondary,
+                  color: active ? Colors.white : YezorColors.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
                 ),
@@ -545,14 +545,14 @@ class _ModernTabButton extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: active
                         ? Colors.white.withValues(alpha: 0.22)
-                        : ZenyaColors.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(ZenyaRadius.pill),
+                        : YezorColors.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(YezorRadius.pill),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     count.toString(),
                     style: TextStyle(
-                      color: active ? Colors.white : ZenyaColors.primary,
+                      color: active ? Colors.white : YezorColors.primary,
                       fontSize: 10,
                       fontWeight: FontWeight.w900,
                     ),
@@ -581,9 +581,9 @@ class _ModernInstantCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            gradient: ZenyaColors.primaryGradient,
-            borderRadius: BorderRadius.circular(ZenyaRadius.xl),
-            boxShadow: ZenyaShadows.glow,
+            gradient: YezorColors.primaryGradient,
+            borderRadius: BorderRadius.circular(YezorRadius.xl),
+            boxShadow: YezorShadows.glow,
           ),
           child: Row(
             children: [
@@ -635,11 +635,11 @@ class _ModernInstantCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
-                  boxShadow: ZenyaShadows.soft,
+                  boxShadow: YezorShadows.soft,
                 ),
                 child: const Icon(
                   Icons.arrow_forward_rounded,
-                  color: ZenyaColors.primary,
+                  color: YezorColors.primary,
                 ),
               ),
             ],
@@ -660,20 +660,20 @@ class _ModernSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: Text(title, style: ZenyaText.sectionTitle)),
+        Expanded(child: Text(title, style: YezorText.sectionTitle)),
         Container(
           constraints: const BoxConstraints(minWidth: 30),
           height: 28,
           padding: const EdgeInsets.symmetric(horizontal: 9),
           decoration: BoxDecoration(
-            color: ZenyaColors.primary.withValues(alpha: 0.09),
-            borderRadius: BorderRadius.circular(ZenyaRadius.pill),
+            color: YezorColors.primary.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(YezorRadius.pill),
           ),
           alignment: Alignment.center,
           child: Text(
             count.toString(),
             style: const TextStyle(
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               fontSize: 12,
               fontWeight: FontWeight.w900,
             ),
@@ -717,12 +717,12 @@ class _ModernMatchBubble extends StatelessWidget {
                   height: 70,
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    gradient: unread > 0 ? ZenyaColors.primaryGradient : null,
-                    color: unread > 0 ? null : ZenyaColors.surfaceElevated,
+                    gradient: unread > 0 ? YezorColors.primaryGradient : null,
+                    color: unread > 0 ? null : YezorColors.surfaceElevated,
                     borderRadius: BorderRadius.circular(25),
                     border: unread > 0
                         ? null
-                        : Border.all(color: ZenyaColors.border),
+                        : Border.all(color: YezorColors.border),
                   ),
                   child: _ModernAvatar(
                     photo: photo,
@@ -752,7 +752,7 @@ class _ModernMatchBubble extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: ZenyaColors.text,
+                color: YezorColors.text,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
               ),
@@ -800,18 +800,18 @@ class _ModernChatCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(ZenyaRadius.xl),
+          borderRadius: BorderRadius.circular(YezorRadius.xl),
           child: Ink(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: ZenyaColors.surface,
-              borderRadius: BorderRadius.circular(ZenyaRadius.xl),
+              color: YezorColors.surface,
+              borderRadius: BorderRadius.circular(YezorRadius.xl),
               border: Border.all(
                 color: unread > 0
-                    ? ZenyaColors.primary.withValues(alpha: 0.24)
-                    : ZenyaColors.border,
+                    ? YezorColors.primary.withValues(alpha: 0.24)
+                    : YezorColors.border,
               ),
-              boxShadow: ZenyaShadows.card,
+              boxShadow: YezorShadows.card,
             ),
             child: Row(
               children: [
@@ -845,7 +845,7 @@ class _ModernChatCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: ZenyaColors.text,
+                                color: YezorColors.text,
                                 fontSize: 15,
                                 fontWeight: unread > 0
                                     ? FontWeight.w900
@@ -861,11 +861,11 @@ class _ModernChatCard extends StatelessWidget {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: ZenyaColors.primary.withValues(
+                                color: YezorColors.primary.withValues(
                                   alpha: 0.09,
                                 ),
                                 borderRadius: BorderRadius.circular(
-                                  ZenyaRadius.pill,
+                                  YezorRadius.pill,
                                 ),
                               ),
                               child: const Row(
@@ -873,14 +873,14 @@ class _ModernChatCard extends StatelessWidget {
                                 children: [
                                   Icon(
                                     Icons.bolt_rounded,
-                                    color: ZenyaColors.primary,
+                                    color: YezorColors.primary,
                                     size: 12,
                                   ),
                                   SizedBox(width: 2),
                                   Text(
                                     'Instant',
                                     style: TextStyle(
-                                      color: ZenyaColors.primary,
+                                      color: YezorColors.primary,
                                       fontSize: 9,
                                       fontWeight: FontWeight.w900,
                                     ),
@@ -901,10 +901,10 @@ class _ModernChatCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: typing
-                                ? ZenyaColors.primary
+                                ? YezorColors.primary
                                 : unread > 0
-                                ? ZenyaColors.text
-                                : ZenyaColors.textMuted,
+                                ? YezorColors.text
+                                : YezorColors.textMuted,
                             fontSize: 12,
                             fontWeight: typing || unread > 0
                                 ? FontWeight.w800
@@ -926,8 +926,8 @@ class _ModernChatCard extends StatelessWidget {
                         time,
                         style: TextStyle(
                           color: unread > 0
-                              ? ZenyaColors.primary
-                              : ZenyaColors.textMuted,
+                              ? YezorColors.primary
+                              : YezorColors.textMuted,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                         ),
@@ -986,14 +986,14 @@ class _ModernAvatar extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: ZenyaColors.softGradient,
+        gradient: YezorColors.softGradient,
         borderRadius: BorderRadius.circular(radius),
       ),
       alignment: Alignment.center,
       child: Text(
         initial,
         style: TextStyle(
-          color: ZenyaColors.primary,
+          color: YezorColors.primary,
           fontSize: size * 0.38,
           fontWeight: FontWeight.w900,
         ),
@@ -1011,10 +1011,10 @@ class _ModernOnlineDot extends StatelessWidget {
       width: 15,
       height: 15,
       decoration: BoxDecoration(
-        color: ZenyaColors.success,
+        color: YezorColors.success,
         shape: BoxShape.circle,
-        border: Border.all(color: ZenyaColors.surface, width: 3),
-        boxShadow: ZenyaShadows.soft,
+        border: Border.all(color: YezorColors.surface, width: 3),
+        boxShadow: YezorShadows.soft,
       ),
     );
   }
@@ -1035,7 +1035,7 @@ class _ModernUnreadBadge extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: const BoxDecoration(
-        gradient: ZenyaColors.primaryGradient,
+        gradient: YezorColors.primaryGradient,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
@@ -1077,8 +1077,8 @@ class _ModernEmptyChats extends StatelessWidget {
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        ZenyaColors.primary.withValues(alpha: 0.16),
-                        ZenyaColors.primary.withValues(alpha: 0.04),
+                        YezorColors.primary.withValues(alpha: 0.16),
+                        YezorColors.primary.withValues(alpha: 0.04),
                         Colors.transparent,
                       ],
                     ),
@@ -1088,14 +1088,14 @@ class _ModernEmptyChats extends StatelessWidget {
                   width: 108,
                   height: 108,
                   decoration: BoxDecoration(
-                    color: ZenyaColors.surface,
+                    color: YezorColors.surface,
                     shape: BoxShape.circle,
-                    border: Border.all(color: ZenyaColors.border),
-                    boxShadow: ZenyaShadows.card,
+                    border: Border.all(color: YezorColors.border),
+                    boxShadow: YezorShadows.card,
                   ),
                   child: const Icon(
                     Icons.forum_rounded,
-                    color: ZenyaColors.primary,
+                    color: YezorColors.primary,
                     size: 48,
                   ),
                 ),
@@ -1104,7 +1104,7 @@ class _ModernEmptyChats extends StatelessWidget {
                   right: 24,
                   child: Icon(
                     Icons.auto_awesome_rounded,
-                    color: ZenyaColors.secondary,
+                    color: YezorColors.secondary,
                     size: 19,
                   ),
                 ),
@@ -1114,16 +1114,16 @@ class _ModernEmptyChats extends StatelessWidget {
             const Text(
               'Your chats start here',
               textAlign: TextAlign.center,
-              style: ZenyaText.pageTitle,
+              style: YezorText.pageTitle,
             ),
             const SizedBox(height: 10),
             const Text(
               'Find a spark, make a match, or jump into an instant conversation.',
               textAlign: TextAlign.center,
-              style: ZenyaText.muted,
+              style: YezorText.muted,
             ),
             const SizedBox(height: 28),
-            ZenyaGradientButton(
+            YezorGradientButton(
               label: 'Start Instant Chat',
               icon: Icons.bolt_rounded,
               onTap: onInstant,
@@ -1136,12 +1136,12 @@ class _ModernEmptyChats extends StatelessWidget {
                 onPressed: onExplore,
                 icon: const Icon(
                   Icons.auto_awesome_outlined,
-                  color: ZenyaColors.primary,
+                  color: YezorColors.primary,
                 ),
                 label: const Text(
                   'Explore Discover',
                   style: TextStyle(
-                    color: ZenyaColors.primary,
+                    color: YezorColors.primary,
                     fontWeight: FontWeight.w900,
                   ),
                 ),

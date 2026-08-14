@@ -65,7 +65,7 @@ class DiscoverService {
     final currentUid = uid;
     final targetUid = otherUserId.trim();
 
-    debugPrint('ZENYA LIKE: from=$currentUid to=$targetUid');
+    debugPrint('YEZOR LIKE: from=$currentUid to=$targetUid');
 
     if (currentUid.isEmpty) {
       throw StateError('You must be signed in to like someone.');
@@ -98,7 +98,7 @@ class DiscoverService {
       final currentUserSnapshot = await transaction.get(currentUserRef);
 
       if (!currentUserSnapshot.exists) {
-        throw StateError('Your Zenya profile could not be found.');
+        throw StateError('Your Yezor profile could not be found.');
       }
 
       final currentUser = currentUserSnapshot.data() ?? <String, dynamic>{};
@@ -146,7 +146,7 @@ class DiscoverService {
     });
 
     if (limitReached) {
-      debugPrint('ZENYA LIKE: daily limit reached');
+      debugPrint('YEZOR LIKE: daily limit reached');
 
       return <String, dynamic>{
         'success': false,
@@ -162,7 +162,7 @@ class DiscoverService {
       try {
         await _saveAction(otherUserId: targetUid, action: 'like');
       } catch (error, stackTrace) {
-        debugPrint('ZENYA LIKE ACTION HISTORY ERROR: $error');
+        debugPrint('YEZOR LIKE ACTION HISTORY ERROR: $error');
         debugPrintStack(stackTrace: stackTrace);
       }
     }
@@ -180,8 +180,8 @@ class DiscoverService {
     if (!isMutualLike) {
       debugPrint(
         alreadyLiked
-            ? 'ZENYA LIKE: already liked, no mutual match'
-            : 'ZENYA LIKE: sent successfully, no mutual match',
+            ? 'YEZOR LIKE: already liked, no mutual match'
+            : 'YEZOR LIKE: sent successfully, no mutual match',
       );
 
       return <String, dynamic>{
@@ -198,7 +198,7 @@ class DiscoverService {
     try {
       await _createMatchAndChat(otherUserId: targetUid, chatId: chatId);
 
-      debugPrint('ZENYA LIKE: mutual match created, chat=$chatId');
+      debugPrint('YEZOR LIKE: mutual match created, chat=$chatId');
 
       return <String, dynamic>{
         'success': true,
@@ -209,7 +209,7 @@ class DiscoverService {
       };
     } catch (error, stackTrace) {
       // The like itself remains valid even if match/chat creation fails.
-      debugPrint('ZENYA MATCH CREATION ERROR: $error');
+      debugPrint('YEZOR MATCH CREATION ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
 
       return <String, dynamic>{

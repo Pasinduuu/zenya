@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 import '../../services/discover_service.dart';
 
 class SpanksScreen extends StatefulWidget {
@@ -158,7 +158,7 @@ class _SpanksScreenState extends State<SpanksScreen> {
         _showMessage('Like sent. You can chat only if they like you back.');
       }
     } catch (error, stackTrace) {
-      debugPrint('ZENYA LIKE UI ERROR: $error');
+      debugPrint('YEZOR LIKE UI ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
 
       _showMessage(error.toString().replaceFirst('Exception: ', ''));
@@ -374,7 +374,7 @@ class _SpanksScreenState extends State<SpanksScreen> {
     if (_text(user['firstName']).isNotEmpty) {
       return _text(user['firstName']);
     }
-    return 'Zenya user';
+    return 'Yezor user';
   }
 
   String _meta(Map<String, dynamic> user) {
@@ -398,7 +398,7 @@ class _SpanksScreenState extends State<SpanksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       appBar: AppBar(title: const Text('Sparks')),
       body: Column(
         children: [
@@ -407,11 +407,11 @@ class _SpanksScreenState extends State<SpanksScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Your Best Matches', style: ZenyaText.pageTitle),
+                const Text('Your Best Matches', style: YezorText.pageTitle),
                 const SizedBox(height: 6),
                 const Text(
                   'People ranked by compatibility. Like them first — chat opens only when you both match.',
-                  style: ZenyaText.muted,
+                  style: YezorText.muted,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
@@ -458,7 +458,7 @@ class _SpanksScreenState extends State<SpanksScreen> {
             child: _loading
                 ? const Center(
                     child: CircularProgressIndicator(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                     ),
                   )
                 : _matches.isEmpty
@@ -519,10 +519,10 @@ class _SparkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
+        color: YezorColors.surface,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: ZenyaColors.border),
-        boxShadow: ZenyaShadows.soft,
+        border: Border.all(color: YezorColors.border),
+        boxShadow: YezorShadows.soft,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -535,10 +535,10 @@ class _SparkCard extends StatelessWidget {
                   aspectRatio: 1.35,
                   child: photo.isEmpty
                       ? Container(
-                          color: ZenyaColors.surfaceElevated,
+                          color: YezorColors.surfaceElevated,
                           child: const Icon(
                             Icons.person_rounded,
-                            color: ZenyaColors.primary,
+                            color: YezorColors.primary,
                             size: 62,
                           ),
                         )
@@ -553,7 +553,7 @@ class _SparkCard extends StatelessWidget {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      gradient: ZenyaColors.primaryGradient,
+                      gradient: YezorColors.primaryGradient,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -574,9 +574,9 @@ class _SparkCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: ZenyaText.sectionTitle),
+                Text(name, style: YezorText.sectionTitle),
                 const SizedBox(height: 4),
-                Text(meta, style: ZenyaText.muted),
+                Text(meta, style: YezorText.muted),
                 const SizedBox(height: 13),
                 Wrap(
                   spacing: 8,
@@ -588,13 +588,13 @@ class _SparkCard extends StatelessWidget {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: ZenyaColors.primary.withValues(alpha: 0.08),
+                        color: YezorColors.primary.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         reason,
                         style: const TextStyle(
-                          color: ZenyaColors.primary,
+                          color: YezorColors.primary,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                         ),
@@ -616,7 +616,7 @@ class _SparkCard extends StatelessWidget {
                 const Text(
                   'Messaging unlocks only after both users match.',
                   style: TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -645,16 +645,16 @@ class _EmptySparks extends StatelessWidget {
           children: [
             const Icon(
               Icons.auto_awesome_rounded,
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               size: 58,
             ),
             const SizedBox(height: 14),
-            const Text('No Sparks yet', style: ZenyaText.sectionTitle),
+            const Text('No Sparks yet', style: YezorText.sectionTitle),
             const SizedBox(height: 8),
             const Text(
               'Try changing the country or city filter, or complete your profile to improve your best matches.',
               textAlign: TextAlign.center,
-              style: ZenyaText.muted,
+              style: YezorText.muted,
             ),
             const SizedBox(height: 18),
             FilledButton(

@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 import '../../data/auth_service.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -68,7 +68,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       body: Container(
         width: double.infinity,
         decoration: const BoxDecoration(
-          gradient: ZenyaColors.backgroundGradient,
+          gradient: YezorColors.backgroundGradient,
         ),
         child: SafeArea(
           child: SingleChildScrollView(
@@ -91,7 +91,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   Text(
                     'Enter your email and we will send you a password reset link.',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: ZenyaColors.textSecondary,
+                      color: YezorColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 38),

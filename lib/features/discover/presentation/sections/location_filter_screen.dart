@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 
 enum _LocationProblem {
   none,
@@ -357,8 +357,8 @@ class _LocationFilterScreenState extends State<LocationFilterScreen>
         center: location,
         radius: _radiusKm * 1000,
         strokeWidth: 2,
-        strokeColor: ZenyaColors.primary,
-        fillColor: ZenyaColors.primary.withValues(alpha: 0.10),
+        strokeColor: YezorColors.primary,
+        fillColor: YezorColors.primary.withValues(alpha: 0.10),
       ),
     };
   }
@@ -500,15 +500,15 @@ class _LocationFilterScreenState extends State<LocationFilterScreen>
   String get _problemDescription {
     switch (_problem) {
       case _LocationProblem.servicesDisabled:
-        return 'Turn on location services so Zenya can build your Snap Map.';
+        return 'Turn on location services so Yezor can build your Snap Map.';
       case _LocationProblem.permissionDeniedForever:
-        return 'Location permission has been blocked. Open Settings and allow location access for Zenya.';
+        return 'Location permission has been blocked. Open Settings and allow location access for Yezor.';
       case _LocationProblem.permissionDenied:
-        return 'Allow Zenya to use your location. You will only appear on the map after you enable Snap Map sharing.';
+        return 'Allow Yezor to use your location. You will only appear on the map after you enable Snap Map sharing.';
       case _LocationProblem.unknown:
-        return 'Zenya could not get your current location. Check your GPS and try again.';
+        return 'Yezor could not get your current location. Check your GPS and try again.';
       case _LocationProblem.none:
-        return 'Allow Zenya to use your location.';
+        return 'Allow Yezor to use your location.';
     }
   }
 
@@ -531,7 +531,7 @@ class _LocationFilterScreenState extends State<LocationFilterScreen>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
+        SnackBar(backgroundColor: YezorColors.surface, content: Text(message)),
       );
   }
 
@@ -540,7 +540,7 @@ class _LocationFilterScreenState extends State<LocationFilterScreen>
     final location = _myLocation;
 
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       appBar: AppBar(
         title: const Text('Snap Map'),
         actions: [
@@ -552,7 +552,7 @@ class _LocationFilterScreenState extends State<LocationFilterScreen>
       ),
       body: _loading
           ? const Center(
-              child: CircularProgressIndicator(color: ZenyaColors.primary),
+              child: CircularProgressIndicator(color: YezorColors.primary),
             )
           : _problem != _LocationProblem.none || location == null
           ? _LocationPermissionView(
@@ -633,16 +633,16 @@ class _PrivacyBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: ZenyaColors.surface.withValues(alpha: 0.95),
+        color: YezorColors.surface.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: ZenyaColors.border),
-        boxShadow: ZenyaShadows.soft,
+        border: Border.all(color: YezorColors.border),
+        boxShadow: YezorShadows.soft,
       ),
       child: Row(
         children: [
           Icon(
             visible ? Icons.visibility_rounded : Icons.visibility_off_rounded,
-            color: visible ? ZenyaColors.primary : ZenyaColors.textMuted,
+            color: visible ? YezorColors.primary : YezorColors.textMuted,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -651,7 +651,7 @@ class _PrivacyBanner extends StatelessWidget {
                   ? 'Visible to matched users · $visibleCount nearby'
                   : 'Ghost mode is on · matched users cannot see you',
               style: const TextStyle(
-                color: ZenyaColors.text,
+                color: YezorColors.text,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w800,
               ),
@@ -675,8 +675,8 @@ class _NearbyUsersList extends StatelessWidget {
       height: 132,
       padding: const EdgeInsets.fromLTRB(18, 12, 0, 12),
       decoration: const BoxDecoration(
-        color: ZenyaColors.background,
-        border: Border(top: BorderSide(color: ZenyaColors.border)),
+        color: YezorColors.background,
+        border: Border(top: BorderSide(color: YezorColors.border)),
       ),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
@@ -692,10 +692,10 @@ class _NearbyUsersList extends StatelessWidget {
               width: 210,
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: ZenyaColors.surface,
+                color: YezorColors.surface,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: ZenyaColors.border),
-                boxShadow: ZenyaShadows.soft,
+                border: Border.all(color: YezorColors.border),
+                boxShadow: YezorShadows.soft,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -705,7 +705,7 @@ class _NearbyUsersList extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: ZenyaColors.text,
+                      color: YezorColors.text,
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
                     ),
@@ -714,7 +714,7 @@ class _NearbyUsersList extends StatelessWidget {
                   Text(
                     '${((user['distanceKm'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)} km away',
                     style: const TextStyle(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
                     ),
@@ -723,7 +723,7 @@ class _NearbyUsersList extends StatelessWidget {
                   Text(
                     user['online'] == true ? 'Online now' : 'Matched user',
                     style: const TextStyle(
-                      color: ZenyaColors.textMuted,
+                      color: YezorColors.textMuted,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -760,8 +760,8 @@ class _SnapMapControls extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 26),
       decoration: const BoxDecoration(
-        color: ZenyaColors.background,
-        border: Border(top: BorderSide(color: ZenyaColors.border)),
+        color: YezorColors.background,
+        border: Border(top: BorderSide(color: YezorColors.border)),
       ),
       child: SafeArea(
         top: false,
@@ -771,17 +771,17 @@ class _SnapMapControls extends StatelessWidget {
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               value: sharingEnabled,
-              activeTrackColor: ZenyaColors.primary,
+              activeTrackColor: YezorColors.primary,
               title: const Text(
                 'Snap Map sharing',
                 style: TextStyle(
-                  color: ZenyaColors.text,
+                  color: YezorColors.text,
                   fontWeight: FontWeight.w900,
                 ),
               ),
               subtitle: const Text(
                 'Only matched users can see you when this is enabled.',
-                style: TextStyle(color: ZenyaColors.textMuted),
+                style: TextStyle(color: YezorColors.textMuted),
               ),
               onChanged: saving ? null : onSharingChanged,
             ),
@@ -789,7 +789,7 @@ class _SnapMapControls extends StatelessWidget {
             Text(
               '${radiusKm.round()} km visibility radius',
               style: const TextStyle(
-                color: ZenyaColors.text,
+                color: YezorColors.text,
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
               ),
@@ -842,12 +842,12 @@ class _LocationPermissionView extends StatelessWidget {
             width: 78,
             height: 78,
             decoration: BoxDecoration(
-              color: ZenyaColors.primary.withValues(alpha: 0.12),
+              color: YezorColors.primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.location_off_rounded,
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               size: 44,
             ),
           ),
@@ -856,7 +856,7 @@ class _LocationPermissionView extends StatelessWidget {
             title,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontSize: 25,
               fontWeight: FontWeight.w900,
             ),
@@ -865,7 +865,7 @@ class _LocationPermissionView extends StatelessWidget {
           Text(
             description,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: ZenyaColors.textMuted, height: 1.5),
+            style: const TextStyle(color: YezorColors.textMuted, height: 1.5),
           ),
           const SizedBox(height: 26),
           FilledButton.icon(

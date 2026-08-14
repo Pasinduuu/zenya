@@ -2,7 +2,7 @@ import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 
 class InstantVideoCallScreen extends StatefulWidget {
   const InstantVideoCallScreen({
@@ -92,7 +92,7 @@ class _InstantVideoCallScreenState extends State<InstantVideoCallScreen> {
   Widget build(BuildContext context) {
     if (_appId.isEmpty) {
       return Scaffold(
-        backgroundColor: ZenyaColors.background,
+        backgroundColor: YezorColors.background,
         appBar: AppBar(title: const Text('Video Chat')),
         body: const Center(
           child: Padding(
@@ -100,7 +100,7 @@ class _InstantVideoCallScreenState extends State<InstantVideoCallScreen> {
             child: Text(
               'Agora App ID is missing. Run with --dart-define=AGORA_APP_ID=your_app_id',
               textAlign: TextAlign.center,
-              style: ZenyaText.muted,
+              style: YezorText.muted,
             ),
           ),
         ),
@@ -191,7 +191,7 @@ class _CallButton extends StatelessWidget {
     return IconButton.filled(
       onPressed: onTap,
       style: IconButton.styleFrom(
-        backgroundColor: danger ? ZenyaColors.danger : Colors.white24,
+        backgroundColor: danger ? YezorColors.danger : Colors.white24,
       ),
       icon: Icon(icon, color: Colors.white),
     );

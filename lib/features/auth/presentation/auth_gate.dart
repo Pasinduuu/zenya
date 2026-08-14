@@ -4,7 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../home/presentation/home_screen.dart';
-import '../../splash/presentation/zenya_splash_screen.dart';
+import '../../splash/presentation/yezor_splash_screen.dart';
 import 'screens/login_screen.dart';
 
 class AuthGate extends StatefulWidget {
@@ -96,7 +96,7 @@ class _AuthGateState extends State<AuthGate> {
         return FadeTransition(opacity: animation, child: child);
       },
       child: _showSplash
-          ? const ZenyaSplashScreen(key: ValueKey<String>('zenya-splash'))
+          ? const YezorSplashScreen(key: ValueKey<String>('yezor-splash'))
           : _currentUser == null
           ? const LoginScreen(key: ValueKey<String>('login-screen'))
           : const HomeScreen(key: ValueKey<String>('home-screen')),

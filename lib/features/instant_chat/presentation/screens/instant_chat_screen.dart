@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../core/theme/yezor_theme.dart';
 
 import '../../services/instant_chat_service.dart';
 import 'instant_chat_users_screen.dart';
@@ -131,7 +131,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
+      SnackBar(backgroundColor: YezorColors.surface, content: Text(message)),
     );
   }
 
@@ -141,13 +141,13 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: ZenyaText.sectionTitle),
+          Text(title, style: YezorText.sectionTitle),
           if (subtitle != null) ...[
             const SizedBox(height: 5),
             Text(
               subtitle,
               style: const TextStyle(
-                color: ZenyaColors.textSecondary,
+                color: YezorColors.textSecondary,
                 fontSize: 13,
                 height: 1.45,
                 fontWeight: FontWeight.w500,
@@ -171,24 +171,24 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
 
         return InkWell(
           onTap: () => _toggle(selected, option),
-          borderRadius: BorderRadius.circular(ZenyaRadius.pill),
+          borderRadius: BorderRadius.circular(YezorRadius.pill),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
             decoration: BoxDecoration(
               color: active
-                  ? ZenyaColors.primary.withValues(alpha: 0.10)
-                  : ZenyaColors.surface,
-              borderRadius: BorderRadius.circular(ZenyaRadius.pill),
+                  ? YezorColors.primary.withValues(alpha: 0.10)
+                  : YezorColors.surface,
+              borderRadius: BorderRadius.circular(YezorRadius.pill),
               border: Border.all(
-                color: active ? ZenyaColors.primary : ZenyaColors.border,
+                color: active ? YezorColors.primary : YezorColors.border,
                 width: active ? 1.4 : 1,
               ),
               boxShadow: active
                   ? [
                       BoxShadow(
-                        color: ZenyaColors.primary.withValues(alpha: 0.08),
+                        color: YezorColors.primary.withValues(alpha: 0.08),
                         blurRadius: 12,
                         offset: const Offset(0, 5),
                       ),
@@ -198,7 +198,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
             child: AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 180),
               style: TextStyle(
-                color: active ? ZenyaColors.primary : ZenyaColors.textPrimary,
+                color: active ? YezorColors.primary : YezorColors.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
               ),
@@ -213,13 +213,13 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       appBar: AppBar(
-        backgroundColor: ZenyaColors.background,
+        backgroundColor: YezorColors.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        iconTheme: const IconThemeData(color: ZenyaColors.textPrimary),
+        iconTheme: const IconThemeData(color: YezorColors.textPrimary),
         titleSpacing: 4,
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,7 +227,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
             Text(
               'Instant Chat',
               style: TextStyle(
-                color: ZenyaColors.textPrimary,
+                color: YezorColors.textPrimary,
                 fontSize: 25,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.7,
@@ -237,7 +237,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
             Text(
               'Meet someone online right now',
               style: TextStyle(
-                color: ZenyaColors.textSecondary,
+                color: YezorColors.textSecondary,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -260,17 +260,17 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      ZenyaColors.primary.withValues(alpha: 0.11),
-                      ZenyaColors.surface,
+                      YezorColors.primary.withValues(alpha: 0.11),
+                      YezorColors.surface,
                     ],
                   ),
                   borderRadius: BorderRadius.circular(26),
                   border: Border.all(
-                    color: ZenyaColors.primary.withValues(alpha: 0.18),
+                    color: YezorColors.primary.withValues(alpha: 0.18),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: ZenyaColors.primary.withValues(alpha: 0.06),
+                      color: YezorColors.primary.withValues(alpha: 0.06),
                       blurRadius: 24,
                       offset: const Offset(0, 10),
                     ),
@@ -287,7 +287,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                           Text(
                             'Go live. Meet instantly.',
                             style: TextStyle(
-                              color: ZenyaColors.textPrimary,
+                              color: YezorColors.textPrimary,
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
                               letterSpacing: -0.3,
@@ -295,9 +295,9 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                           ),
                           SizedBox(height: 5),
                           Text(
-                            'Set your vibe and Zenya will connect you with someone active now.',
+                            'Set your vibe and Yezor will connect you with someone active now.',
                             style: TextStyle(
-                              color: ZenyaColors.textSecondary,
+                              color: YezorColors.textSecondary,
                               height: 1.45,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w500,
@@ -359,21 +359,21 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: ZenyaColors.surface,
+                  color: YezorColors.surface,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: ZenyaColors.border),
+                  border: Border.all(color: YezorColors.border),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: _country,
                     isExpanded: true,
-                    dropdownColor: ZenyaColors.surface,
+                    dropdownColor: YezorColors.surface,
                     icon: const Icon(
                       Icons.keyboard_arrow_down_rounded,
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                     ),
                     style: const TextStyle(
-                      color: ZenyaColors.textPrimary,
+                      color: YezorColors.textPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
                     ),
@@ -395,30 +395,30 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
               TextField(
                 controller: _cityController,
                 style: const TextStyle(
-                  color: ZenyaColors.textPrimary,
+                  color: YezorColors.textPrimary,
                   fontWeight: FontWeight.w600,
                 ),
                 decoration: InputDecoration(
                   hintText: 'City',
-                  hintStyle: const TextStyle(color: ZenyaColors.textMuted),
+                  hintStyle: const TextStyle(color: YezorColors.textMuted),
                   prefixIcon: const Icon(
                     Icons.location_on_outlined,
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                   ),
                   filled: true,
-                  fillColor: ZenyaColors.surface,
+                  fillColor: YezorColors.surface,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 17,
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
-                    borderSide: const BorderSide(color: ZenyaColors.border),
+                    borderSide: const BorderSide(color: YezorColors.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(18),
                     borderSide: const BorderSide(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                       width: 1.5,
                     ),
                   ),
@@ -431,9 +431,9 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
               Container(
                 padding: const EdgeInsets.fromLTRB(17, 17, 17, 10),
                 decoration: BoxDecoration(
-                  color: ZenyaColors.surface,
+                  color: YezorColors.surface,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: ZenyaColors.border),
+                  border: Border.all(color: YezorColors.border),
                 ),
                 child: Column(
                   children: [
@@ -444,7 +444,7 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                         const Text(
                           'to',
                           style: TextStyle(
-                            color: ZenyaColors.textMuted,
+                            color: YezorColors.textMuted,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
@@ -459,8 +459,8 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                       min: 18,
                       max: 80,
                       divisions: 62,
-                      activeColor: ZenyaColors.primary,
-                      inactiveColor: ZenyaColors.border,
+                      activeColor: YezorColors.primary,
+                      inactiveColor: YezorColors.border,
                       labels: RangeLabels(
                         _ageMin.round().toString(),
                         _ageMax.round().toString(),
@@ -482,8 +482,8 @@ class _InstantChatScreenState extends State<InstantChatScreen> {
                 child: FilledButton(
                   onPressed: _loading ? null : _startInstantChat,
                   style: FilledButton.styleFrom(
-                    backgroundColor: ZenyaColors.primary,
-                    disabledBackgroundColor: ZenyaColors.primary.withValues(
+                    backgroundColor: YezorColors.primary,
+                    disabledBackgroundColor: YezorColors.primary.withValues(
                       alpha: 0.35,
                     ),
                     elevation: 0,
@@ -549,8 +549,8 @@ class _ModeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: active
-          ? ZenyaColors.primary.withValues(alpha: 0.10)
-          : ZenyaColors.surface,
+          ? YezorColors.primary.withValues(alpha: 0.10)
+          : YezorColors.surface,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -560,7 +560,7 @@ class _ModeCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: active ? ZenyaColors.primary : ZenyaColors.border,
+              color: active ? YezorColors.primary : YezorColors.border,
               width: active ? 1.5 : 1,
             ),
           ),
@@ -568,7 +568,7 @@ class _ModeCard extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                color: active ? ZenyaColors.primary : ZenyaColors.textMuted,
+                color: active ? YezorColors.primary : YezorColors.textMuted,
                 size: 30,
               ),
               const SizedBox(height: 9),
@@ -576,7 +576,7 @@ class _ModeCard extends StatelessWidget {
                 title,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: active ? ZenyaColors.primary : ZenyaColors.textPrimary,
+                  color: active ? YezorColors.primary : YezorColors.textPrimary,
                   fontWeight: FontWeight.w900,
                   fontSize: 13,
                 ),
@@ -586,7 +586,7 @@ class _ModeCard extends StatelessWidget {
                 subtitle,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: ZenyaColors.textMuted,
+                  color: YezorColors.textMuted,
                   fontWeight: FontWeight.w600,
                   fontSize: 11,
                 ),
@@ -608,7 +608,7 @@ class _InstantIcon extends StatelessWidget {
       width: 52,
       height: 52,
       decoration: const BoxDecoration(
-        color: ZenyaColors.primary,
+        color: YezorColors.primary,
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
@@ -628,13 +628,13 @@ class _AgeBadge extends StatelessWidget {
       duration: const Duration(milliseconds: 180),
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
       decoration: BoxDecoration(
-        color: ZenyaColors.primary.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(ZenyaRadius.pill),
+        color: YezorColors.primary.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(YezorRadius.pill),
       ),
       child: Text(
         '$value years',
         style: const TextStyle(
-          color: ZenyaColors.primary,
+          color: YezorColors.primary,
           fontSize: 13,
           fontWeight: FontWeight.w900,
         ),

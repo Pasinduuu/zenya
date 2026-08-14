@@ -9,7 +9,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/zenya_theme.dart';
+import '../../../core/theme/yezor_theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -32,12 +32,12 @@ class ChatRoomScreen extends StatefulWidget {
 }
 
 class _ChatRoomScreenState extends State<ChatRoomScreen> {
-  static const Color background = ZenyaColors.background;
-  static const Color surface = ZenyaColors.surface;
-  static const Color card = ZenyaColors.card;
-  static const Color border = ZenyaColors.border;
-  static const Color primary = ZenyaColors.primary;
-  static const Color muted = ZenyaColors.textMuted;
+  static const Color background = YezorColors.background;
+  static const Color surface = YezorColors.surface;
+  static const Color card = YezorColors.card;
+  static const Color border = YezorColors.border;
+  static const Color primary = YezorColors.primary;
+  static const Color muted = YezorColors.textMuted;
 
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
@@ -276,7 +276,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   void _openMediaMenu() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: ZenyaColors.surface,
+      backgroundColor: YezorColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -339,7 +339,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
     final dir = await getTemporaryDirectory();
     final path =
-        '${dir.path}/zenya_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+        '${dir.path}/yezor_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
 
     await _audioRecorder.start(
       const RecordConfig(
@@ -447,7 +447,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(backgroundColor: ZenyaColors.surface, content: Text(message)),
+      SnackBar(backgroundColor: YezorColors.surface, content: Text(message)),
     );
   }
 
@@ -572,11 +572,11 @@ class _Header extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 14, 12),
       decoration: BoxDecoration(
-        color: ZenyaColors.background,
-        border: const Border(bottom: BorderSide(color: ZenyaColors.border)),
+        color: YezorColors.background,
+        border: const Border(bottom: BorderSide(color: YezorColors.border)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: ZenyaColors.text.withValues(alpha: 0.025),
+            color: YezorColors.text.withValues(alpha: 0.025),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),
@@ -585,7 +585,7 @@ class _Header extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Material(
-            color: ZenyaColors.surface,
+            color: YezorColors.surface,
             shape: const CircleBorder(),
             child: InkWell(
               onTap: onBack,
@@ -596,7 +596,7 @@ class _Header extends StatelessWidget {
                 alignment: Alignment.center,
                 child: const Icon(
                   Icons.arrow_back_ios_new_rounded,
-                  color: ZenyaColors.text,
+                  color: YezorColors.text,
                   size: 18,
                 ),
               ),
@@ -607,17 +607,17 @@ class _Header extends StatelessWidget {
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: ZenyaColors.primary.withValues(alpha: 0.11),
+              color: YezorColors.primary.withValues(alpha: 0.11),
               shape: BoxShape.circle,
               border: Border.all(
-                color: ZenyaColors.primary.withValues(alpha: 0.18),
+                color: YezorColors.primary.withValues(alpha: 0.18),
               ),
             ),
             alignment: Alignment.center,
             child: Text(
               initial,
               style: const TextStyle(
-                color: ZenyaColors.primary,
+                color: YezorColors.primary,
                 fontSize: 19,
                 fontWeight: FontWeight.w900,
               ),
@@ -634,7 +634,7 @@ class _Header extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: ZenyaColors.text,
+                    color: YezorColors.text,
                     fontSize: 17,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.25,
@@ -649,8 +649,8 @@ class _Header extends StatelessWidget {
                       height: 7,
                       decoration: BoxDecoration(
                         color: typing
-                            ? ZenyaColors.primary
-                            : ZenyaColors.success,
+                            ? YezorColors.primary
+                            : YezorColors.success,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -662,8 +662,8 @@ class _Header extends StatelessWidget {
                         key: ValueKey<String>(subtitle),
                         style: TextStyle(
                           color: typing
-                              ? ZenyaColors.primary
-                              : ZenyaColors.textMuted,
+                              ? YezorColors.primary
+                              : YezorColors.textMuted,
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -692,20 +692,20 @@ class _ChatHeaderAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: ZenyaColors.surface,
-      borderRadius: BorderRadius.circular(ZenyaRadius.medium),
+      color: YezorColors.surface,
+      borderRadius: BorderRadius.circular(YezorRadius.medium),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(ZenyaRadius.medium),
+        borderRadius: BorderRadius.circular(YezorRadius.medium),
         child: Container(
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            border: Border.all(color: ZenyaColors.border),
-            borderRadius: BorderRadius.circular(ZenyaRadius.medium),
+            border: Border.all(color: YezorColors.border),
+            borderRadius: BorderRadius.circular(YezorRadius.medium),
           ),
           alignment: Alignment.center,
-          child: Icon(icon, color: ZenyaColors.text, size: 20),
+          child: Icon(icon, color: YezorColors.text, size: 20),
         ),
       ),
     );
@@ -725,9 +725,9 @@ class _StatusBar extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: ZenyaColors.primary.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(ZenyaRadius.medium),
-        border: Border.all(color: ZenyaColors.primary.withValues(alpha: 0.16)),
+        color: YezorColors.primary.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(YezorRadius.medium),
+        border: Border.all(color: YezorColors.primary.withValues(alpha: 0.16)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -736,7 +736,7 @@ class _StatusBar extends StatelessWidget {
             width: 14,
             height: 14,
             child: CircularProgressIndicator(
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               strokeWidth: 2,
             ),
           ),
@@ -744,7 +744,7 @@ class _StatusBar extends StatelessWidget {
           Text(
             text,
             style: const TextStyle(
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               fontSize: 12,
               fontWeight: FontWeight.w800,
             ),
@@ -791,11 +791,11 @@ class _MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color foreground = isMine ? ZenyaColors.background : ZenyaColors.text;
+    final Color foreground = isMine ? YezorColors.background : YezorColors.text;
 
     final Color secondaryForeground = isMine
-        ? ZenyaColors.background.withValues(alpha: 0.76)
-        : ZenyaColors.textMuted;
+        ? YezorColors.background.withValues(alpha: 0.76)
+        : YezorColors.textMuted;
 
     Widget content;
 
@@ -826,10 +826,10 @@ class _MessageBubble extends StatelessWidget {
                   return Container(
                     width: 238,
                     height: 286,
-                    color: ZenyaColors.background,
+                    color: YezorColors.background,
                     alignment: Alignment.center,
                     child: const CircularProgressIndicator(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                       strokeWidth: 2,
                     ),
                   );
@@ -850,7 +850,7 @@ class _MessageBubble extends StatelessWidget {
           width: 238,
           height: 184,
           decoration: BoxDecoration(
-            color: ZenyaColors.text,
+            color: YezorColors.text,
             borderRadius: BorderRadius.circular(18),
           ),
           alignment: Alignment.center,
@@ -858,13 +858,13 @@ class _MessageBubble extends StatelessWidget {
             width: 62,
             height: 62,
             decoration: BoxDecoration(
-              color: ZenyaColors.background.withValues(alpha: 0.92),
+              color: YezorColors.background.withValues(alpha: 0.92),
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
             child: const Icon(
               Icons.play_arrow_rounded,
-              color: ZenyaColors.primary,
+              color: YezorColors.primary,
               size: 37,
             ),
           ),
@@ -882,8 +882,8 @@ class _MessageBubble extends StatelessWidget {
                 height: 39,
                 decoration: BoxDecoration(
                   color: isMine
-                      ? ZenyaColors.background.withValues(alpha: 0.18)
-                      : ZenyaColors.primary.withValues(alpha: 0.10),
+                      ? YezorColors.background.withValues(alpha: 0.18)
+                      : YezorColors.primary.withValues(alpha: 0.10),
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
@@ -973,17 +973,17 @@ class _MessageBubble extends StatelessWidget {
                   ? const EdgeInsets.all(4)
                   : const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
               decoration: BoxDecoration(
-                color: isMine ? ZenyaColors.primary : ZenyaColors.surface,
+                color: isMine ? YezorColors.primary : YezorColors.surface,
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(22),
                   topRight: const Radius.circular(22),
                   bottomLeft: Radius.circular(isMine ? 22 : 6),
                   bottomRight: Radius.circular(isMine ? 6 : 22),
                 ),
-                border: isMine ? null : Border.all(color: ZenyaColors.border),
+                border: isMine ? null : Border.all(color: YezorColors.border),
                 boxShadow: <BoxShadow>[
                   BoxShadow(
-                    color: ZenyaColors.text.withValues(alpha: 0.035),
+                    color: YezorColors.text.withValues(alpha: 0.035),
                     blurRadius: 12,
                     offset: const Offset(0, 5),
                   ),
@@ -999,7 +999,7 @@ class _MessageBubble extends StatelessWidget {
                 Text(
                   time,
                   style: const TextStyle(
-                    color: ZenyaColors.textMuted,
+                    color: YezorColors.textMuted,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1013,14 +1013,14 @@ class _MessageBubble extends StatelessWidget {
                         ? Icons.done_all_rounded
                         : Icons.done_rounded,
                     size: 14,
-                    color: seen ? ZenyaColors.primary : ZenyaColors.textMuted,
+                    color: seen ? YezorColors.primary : YezorColors.textMuted,
                   ),
                   if (seen) ...<Widget>[
                     const SizedBox(width: 3),
                     const Text(
                       'Seen',
                       style: TextStyle(
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1060,11 +1060,11 @@ class _InputBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 9, 12, 12),
       decoration: BoxDecoration(
-        color: ZenyaColors.background,
-        border: const Border(top: BorderSide(color: ZenyaColors.border)),
+        color: YezorColors.background,
+        border: const Border(top: BorderSide(color: YezorColors.border)),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: ZenyaColors.text.withValues(alpha: 0.035),
+            color: YezorColors.text.withValues(alpha: 0.035),
             blurRadius: 18,
             offset: const Offset(0, -5),
           ),
@@ -1083,9 +1083,9 @@ class _InputBar extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               decoration: BoxDecoration(
-                color: ZenyaColors.surface,
+                color: YezorColors.surface,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: ZenyaColors.border),
+                border: Border.all(color: YezorColors.border),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -1099,14 +1099,14 @@ class _InputBar extends StatelessWidget {
                       keyboardType: TextInputType.multiline,
                       textCapitalization: TextCapitalization.sentences,
                       style: const TextStyle(
-                        color: ZenyaColors.text,
+                        color: YezorColors.text,
                         fontSize: 14.5,
                         fontWeight: FontWeight.w600,
                       ),
                       decoration: const InputDecoration(
                         hintText: 'Message...',
                         hintStyle: TextStyle(
-                          color: ZenyaColors.textMuted,
+                          color: YezorColors.textMuted,
                           fontWeight: FontWeight.w600,
                         ),
                         border: InputBorder.none,
@@ -1129,8 +1129,8 @@ class _InputBar extends StatelessWidget {
                               : Icons.mic_none_rounded,
                           key: ValueKey<bool>(recording),
                           color: recording
-                              ? ZenyaColors.danger
-                              : ZenyaColors.textMuted,
+                              ? YezorColors.danger
+                              : YezorColors.textMuted,
                           size: 23,
                         ),
                       ),
@@ -1148,11 +1148,11 @@ class _InputBar extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: ZenyaColors.primary,
+                color: YezorColors.primary,
                 shape: BoxShape.circle,
                 boxShadow: <BoxShadow>[
                   BoxShadow(
-                    color: ZenyaColors.primary.withValues(alpha: 0.22),
+                    color: YezorColors.primary.withValues(alpha: 0.22),
                     blurRadius: 16,
                     offset: const Offset(0, 7),
                   ),
@@ -1165,12 +1165,12 @@ class _InputBar extends StatelessWidget {
                       height: 19,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: ZenyaColors.background,
+                        color: YezorColors.background,
                       ),
                     )
                   : const Icon(
                       Icons.arrow_upward_rounded,
-                      color: ZenyaColors.background,
+                      color: YezorColors.background,
                       size: 24,
                     ),
             ),
@@ -1196,8 +1196,8 @@ class _ComposerAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: active
-          ? ZenyaColors.primary.withValues(alpha: 0.10)
-          : ZenyaColors.surface,
+          ? YezorColors.primary.withValues(alpha: 0.10)
+          : YezorColors.surface,
       shape: const CircleBorder(),
       child: InkWell(
         onTap: onTap,
@@ -1207,10 +1207,10 @@ class _ComposerAction extends StatelessWidget {
           height: 46,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: ZenyaColors.border),
+            border: Border.all(color: YezorColors.border),
           ),
           alignment: Alignment.center,
-          child: Icon(icon, color: ZenyaColors.primary, size: 25),
+          child: Icon(icon, color: YezorColors.primary, size: 25),
         ),
       ),
     );
@@ -1232,11 +1232,11 @@ class _MediaOption extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       onTap: onTap,
-      leading: Icon(icon, color: ZenyaColors.primary),
+      leading: Icon(icon, color: YezorColors.primary),
       title: Text(
         title,
         style: const TextStyle(
-          color: ZenyaColors.text,
+          color: YezorColors.text,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -1253,7 +1253,7 @@ class _EmptyMessages extends StatelessWidget {
       child: Text(
         'Say hello 👋',
         style: TextStyle(
-          color: ZenyaColors.text,
+          color: YezorColors.text,
           fontSize: 24,
           fontWeight: FontWeight.w900,
         ),
@@ -1332,7 +1332,7 @@ class _VideoViewerState extends State<_VideoViewer> {
                     aspectRatio: _controller.value.aspectRatio,
                     child: VideoPlayer(_controller),
                   )
-                : const CircularProgressIndicator(color: ZenyaColors.primary),
+                : const CircularProgressIndicator(color: YezorColors.primary),
           ),
           SafeArea(
             child: IconButton(

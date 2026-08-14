@@ -17,10 +17,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -49,22 +46,28 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyB62YBoSVEEZMFFBeK8bOG2zuGBEpqviIg',
-    appId: '1:869766199135:android:4d47b487abd5cb7afe68ea',
-    messagingSenderId: '869766199135',
-    projectId: 'zenya-524c0',
-    storageBucket: 'zenya-524c0.firebasestorage.app',
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyB_l6TiifHoi0l6vjBeX1qEFv7jq9tPlqg',
+    appId: '1:260741615765:web:af0b65bb70ba0cf0dc0b9c',
+    messagingSenderId: '260741615765',
+    projectId: 'yezor-seraph',
+    authDomain: 'yezor-seraph.firebaseapp.com',
+    storageBucket: 'yezor-seraph.firebasestorage.app',
   );
 
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyCmYi9q5oV-9u2JU3fjFC5k0WWwgr2D0XU',
+    appId: '1:260741615765:android:86ab5fde97aebb0cdc0b9c',
+    messagingSenderId: '260741615765',
+    projectId: 'yezor-seraph',
+    storageBucket: 'yezor-seraph.firebasestorage.app',
+  );
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDOXUijwF7PviVipKL-Ldh5i4-WkV34qRg',
-    appId: '1:869766199135:ios:5e7b084925771e85fe68ea',
-    messagingSenderId: '869766199135',
-    projectId: 'zenya-524c0',
-    storageBucket: 'zenya-524c0.firebasestorage.app',
-    iosClientId:
-        '869766199135-vt2cd9v9e9et1icc61ij7drnq532armc.apps.googleusercontent.com',
-    iosBundleId: 'au.com.seraphcode.zenyaapp',
+    apiKey: 'AIzaSyCfbH85gMAnUOIi4So07Zbg1z-H-1Rzmg8',
+    appId: '1:260741615765:ios:ebef30ab49eb9003dc0b9c',
+    messagingSenderId: '260741615765',
+    projectId: 'yezor-seraph',
+    storageBucket: 'yezor-seraph.firebasestorage.app',
+    iosBundleId: 'com.zenya.app',
   );
 }

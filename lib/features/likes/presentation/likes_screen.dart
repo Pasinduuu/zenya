@@ -6,8 +6,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/zenya_theme.dart';
-import '../../../shared/ui/zenya_components.dart';
+import '../../../core/theme/yezor_theme.dart';
+import '../../../shared/ui/yezor_components.dart';
 
 import '../../chats/presentation/chat_room_screen.dart';
 import '../../premium/presentation/premium_screen.dart';
@@ -20,12 +20,12 @@ class LikesScreen extends StatefulWidget {
 }
 
 class _LikesScreenState extends State<LikesScreen> {
-  static const background = ZenyaColors.background;
-  static const surface = ZenyaColors.surface;
-  static const card = ZenyaColors.card;
-  static const border = ZenyaColors.border;
-  static const primary = ZenyaColors.primary;
-  static const muted = ZenyaColors.textMuted;
+  static const background = YezorColors.background;
+  static const surface = YezorColors.surface;
+  static const card = YezorColors.card;
+  static const border = YezorColors.border;
+  static const primary = YezorColors.primary;
+  static const muted = YezorColors.textMuted;
 
   final _auth = FirebaseAuth.instance;
   final _db = FirebaseFirestore.instance;
@@ -252,7 +252,7 @@ class _LikesScreenState extends State<LikesScreen> {
             backgroundColor: surface,
             title: const Text(
               "It's a match! 🎉",
-              style: ZenyaText.sectionTitle,
+              style: YezorText.sectionTitle,
             ),
             content: Text(
               'You and ${_name(user)} can now message each other.',
@@ -391,7 +391,7 @@ class _LikesScreenState extends State<LikesScreen> {
 
   void _openUser(Map<String, dynamic> user) {
     if (!_hasLikesAccess) {
-      _showMessage('Upgrade to Zenya Premium to reveal likes.');
+      _showMessage('Upgrade to Yezor Premium to reveal likes.');
       return;
     }
 
@@ -421,11 +421,11 @@ class _LikesScreenState extends State<LikesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          color: ZenyaColors.primary,
+          color: YezorColors.primary,
           onRefresh: _loadLikes,
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(
@@ -435,12 +435,12 @@ class _LikesScreenState extends State<LikesScreen> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
                 sliver: SliverToBoxAdapter(
-                  child: ZenyaHeader(
+                  child: YezorHeader(
                     title: 'Likes',
                     subtitle: _likedUsers.isEmpty
                         ? 'Connections start with a spark.'
                         : '${_likedUsers.length} people are curious about you.',
-                    trailing: ZenyaIconButton(
+                    trailing: YezorIconButton(
                       icon: Icons.refresh_rounded,
                       onTap: _loadLikes,
                     ),
@@ -452,7 +452,7 @@ class _LikesScreenState extends State<LikesScreen> {
                   hasScrollBody: false,
                   child: Center(
                     child: CircularProgressIndicator(
-                      color: ZenyaColors.primary,
+                      color: YezorColors.primary,
                     ),
                   ),
                 )
@@ -520,8 +520,8 @@ class _ModernEmptyLikes extends StatelessWidget {
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      ZenyaColors.primary.withValues(alpha: 0.18),
-                      ZenyaColors.primary.withValues(alpha: 0.04),
+                      YezorColors.primary.withValues(alpha: 0.18),
+                      YezorColors.primary.withValues(alpha: 0.04),
                       Colors.transparent,
                     ],
                   ),
@@ -531,14 +531,14 @@ class _ModernEmptyLikes extends StatelessWidget {
                 width: 104,
                 height: 104,
                 decoration: BoxDecoration(
-                  color: ZenyaColors.surface,
+                  color: YezorColors.surface,
                   shape: BoxShape.circle,
-                  border: Border.all(color: ZenyaColors.border),
-                  boxShadow: ZenyaShadows.card,
+                  border: Border.all(color: YezorColors.border),
+                  boxShadow: YezorShadows.card,
                 ),
                 child: const Icon(
                   Icons.favorite_rounded,
-                  color: ZenyaColors.primary,
+                  color: YezorColors.primary,
                   size: 47,
                 ),
               ),
@@ -550,7 +550,7 @@ class _ModernEmptyLikes extends StatelessWidget {
           const Text(
             'No likes yet',
             textAlign: TextAlign.center,
-            style: ZenyaText.pageTitle,
+            style: YezorText.pageTitle,
           ),
           const SizedBox(height: 10),
           const Padding(
@@ -558,13 +558,13 @@ class _ModernEmptyLikes extends StatelessWidget {
             child: Text(
               'Your next spark could be one swipe away. Discover people who match your energy.',
               textAlign: TextAlign.center,
-              style: ZenyaText.muted,
+              style: YezorText.muted,
             ),
           ),
           const SizedBox(height: 28),
           SizedBox(
             width: 230,
-            child: ZenyaGradientButton(
+            child: YezorGradientButton(
               label: 'Explore Discover',
               icon: Icons.auto_awesome_rounded,
               onTap: onDiscover,
@@ -586,7 +586,7 @@ class _LikeSpark extends StatelessWidget {
     return Icon(
       Icons.auto_awesome_rounded,
       size: size,
-      color: ZenyaColors.secondary,
+      color: YezorColors.secondary,
     );
   }
 }
@@ -734,7 +734,7 @@ class _LockedLikes extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        ZenyaCard(
+        YezorCard(
           padding: const EdgeInsets.all(22),
           child: Column(
             children: [
@@ -742,9 +742,9 @@ class _LockedLikes extends StatelessWidget {
                 width: 76,
                 height: 76,
                 decoration: BoxDecoration(
-                  gradient: ZenyaColors.primaryGradient,
+                  gradient: YezorColors.primaryGradient,
                   shape: BoxShape.circle,
-                  boxShadow: ZenyaShadows.glow,
+                  boxShadow: YezorShadows.glow,
                 ),
                 child: const Icon(
                   Icons.lock_rounded,
@@ -756,16 +756,16 @@ class _LockedLikes extends StatelessWidget {
               const Text(
                 'Unlock your likes',
                 textAlign: TextAlign.center,
-                style: ZenyaText.sectionTitle,
+                style: YezorText.sectionTitle,
               ),
               const SizedBox(height: 8),
               const Text(
                 'See everyone who already liked you and match faster.',
                 textAlign: TextAlign.center,
-                style: ZenyaText.muted,
+                style: YezorText.muted,
               ),
               const SizedBox(height: 22),
-              ZenyaGradientButton(
+              YezorGradientButton(
                 label: 'Unlock Likes',
                 icon: Icons.auto_awesome_rounded,
                 onTap: onUnlock,
@@ -806,7 +806,7 @@ class _UnlockedLikes extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        ZenyaCard(
+        YezorCard(
           padding: const EdgeInsets.all(18),
           child: Row(
             children: [
@@ -814,12 +814,12 @@ class _UnlockedLikes extends StatelessWidget {
                 width: 54,
                 height: 54,
                 decoration: BoxDecoration(
-                  color: ZenyaColors.primary.withValues(alpha: 0.11),
+                  color: YezorColors.primary.withValues(alpha: 0.11),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.favorite_rounded,
-                  color: ZenyaColors.primary,
+                  color: YezorColors.primary,
                   size: 27,
                 ),
               ),
@@ -827,7 +827,7 @@ class _UnlockedLikes extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${users.length} ${users.length == 1 ? 'person likes' : 'people like'} you',
-                  style: ZenyaText.cardTitle,
+                  style: YezorText.cardTitle,
                 ),
               ),
             ],
@@ -951,7 +951,7 @@ class _LikesGrid extends StatelessWidget {
         return GestureDetector(
           onTap: locked ? null : () => onOpen(user),
           child: Container(
-            decoration: ZenyaBox.card,
+            decoration: YezorBox.card,
             clipBehavior: Clip.antiAlias,
             child: Stack(
               fit: StackFit.expand,
@@ -985,15 +985,15 @@ class _LikesGrid extends StatelessWidget {
                 if (locked)
                   Positioned.fill(
                     child: Container(
-                      color: ZenyaColors.background.withValues(alpha: 0.82),
+                      color: YezorColors.background.withValues(alpha: 0.82),
                       child: Center(
                         child: Container(
                           width: 68,
                           height: 68,
                           decoration: BoxDecoration(
-                            gradient: ZenyaColors.primaryGradient,
+                            gradient: YezorColors.primaryGradient,
                             shape: BoxShape.circle,
-                            boxShadow: ZenyaShadows.glow,
+                            boxShadow: YezorShadows.glow,
                           ),
                           child: const Icon(
                             Icons.lock_rounded,
@@ -1044,7 +1044,7 @@ class _LikesGrid extends StatelessWidget {
                           if (!locked && verified)
                             const Icon(
                               Icons.verified_rounded,
-                              color: ZenyaColors.verified,
+                              color: YezorColors.verified,
                               size: 18,
                             ),
                         ],
@@ -1105,12 +1105,12 @@ class _LikeProfilePlaceholder extends StatelessWidget {
     final initial = name.trim().isEmpty ? 'Z' : name.trim()[0].toUpperCase();
 
     return Container(
-      decoration: const BoxDecoration(gradient: ZenyaColors.softGradient),
+      decoration: const BoxDecoration(gradient: YezorColors.softGradient),
       alignment: Alignment.center,
       child: Text(
         initial,
         style: const TextStyle(
-          color: ZenyaColors.primary,
+          color: YezorColors.primary,
           fontSize: 54,
           fontWeight: FontWeight.w900,
         ),
@@ -1139,15 +1139,15 @@ class _MiniLikeAction extends StatelessWidget {
       child: Container(
         height: 38,
         decoration: BoxDecoration(
-          color: featured ? ZenyaColors.primary : Colors.white,
+          color: featured ? YezorColors.primary : Colors.white,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: featured ? ZenyaColors.primary : ZenyaColors.border,
+            color: featured ? YezorColors.primary : YezorColors.border,
           ),
         ),
         child: Icon(
           icon,
-          color: featured ? Colors.white : ZenyaColors.text,
+          color: featured ? Colors.white : YezorColors.text,
           size: 19,
         ),
       ),
@@ -1238,7 +1238,7 @@ class _UserModal extends StatelessWidget {
                             colors: [
                               Colors.transparent,
                               Colors.transparent,
-                              ZenyaColors.overlayStrong,
+                              YezorColors.overlayStrong,
                             ],
                           ),
                         ),
@@ -1270,7 +1270,7 @@ class _UserModal extends StatelessWidget {
                                   width: 24,
                                   height: 24,
                                   decoration: const BoxDecoration(
-                                    color: ZenyaColors.verified,
+                                    color: YezorColors.verified,
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(

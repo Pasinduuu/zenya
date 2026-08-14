@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/zenya_theme.dart';
-import '../../../shared/ui/zenya_components.dart';
+import '../../../core/theme/yezor_theme.dart';
+import '../../../shared/ui/yezor_components.dart';
 
 class PremiumScreen extends StatefulWidget {
   const PremiumScreen({super.key});
@@ -43,7 +43,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       builder: (context) {
         return SafeArea(
           child: Padding(
@@ -55,9 +55,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    gradient: ZenyaColors.primaryGradient,
+                    gradient: YezorColors.primaryGradient,
                     shape: BoxShape.circle,
-                    boxShadow: ZenyaShadows.glow,
+                    boxShadow: YezorShadows.glow,
                   ),
                   child: const Icon(
                     Icons.workspace_premium_rounded,
@@ -66,19 +66,19 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                Text('${plan.title} selected', style: ZenyaText.sectionTitle),
+                Text('${plan.title} selected', style: YezorText.sectionTitle),
                 const SizedBox(height: 8),
                 Text(
                   '${plan.price} · ${plan.subtitle}',
                   textAlign: TextAlign.center,
-                  style: ZenyaText.muted,
+                  style: YezorText.muted,
                 ),
                 const SizedBox(height: 18),
                 const Text(
                   'The subscription page is ready. Apple StoreKit and Google Play Billing still need to be connected before real payments can be processed.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: ZenyaColors.textSecondary,
+                    color: YezorColors.textSecondary,
                     fontSize: 14,
                     height: 1.45,
                     fontWeight: FontWeight.w600,
@@ -104,7 +104,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       builder: (context) {
         return SafeArea(
           child: Padding(
@@ -112,12 +112,12 @@ class _PremiumScreenState extends State<PremiumScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: ZenyaText.sectionTitle),
+                Text(title, style: YezorText.sectionTitle),
                 const SizedBox(height: 12),
                 const Text(
-                  'This content will be connected to the final Zenya legal documents before release.',
+                  'This content will be connected to the final Yezor legal documents before release.',
                   textAlign: TextAlign.center,
-                  style: ZenyaText.muted,
+                  style: YezorText.muted,
                 ),
               ],
             ),
@@ -130,7 +130,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: SafeArea(
         child: Column(
           children: [
@@ -138,7 +138,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Row(
                 children: [
-                  ZenyaIconButton(
+                  YezorIconButton(
                     icon: Icons.close_rounded,
                     onTap: () => Navigator.pop(context),
                   ),
@@ -168,7 +168,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                   const SizedBox(height: 24),
                   const _BenefitsCard(),
                   const SizedBox(height: 26),
-                  const Text('Choose your plan', style: ZenyaText.sectionTitle),
+                  const Text('Choose your plan', style: YezorText.sectionTitle),
                   const SizedBox(height: 14),
                   ...List.generate(_plans.length, (index) {
                     final plan = _plans[index];
@@ -189,7 +189,7 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     'Subscriptions automatically renew unless cancelled at least 24 hours before the end of the current period. Manage or cancel your subscription through your App Store or Google Play account.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: ZenyaColors.textMuted,
+                      color: YezorColors.textMuted,
                       fontSize: 11,
                       height: 1.45,
                       fontWeight: FontWeight.w600,
@@ -200,9 +200,9 @@ class _PremiumScreenState extends State<PremiumScreen> {
                     height: 58,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: ZenyaColors.primaryGradient,
+                        gradient: YezorColors.primaryGradient,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: ZenyaShadows.glow,
+                        boxShadow: YezorShadows.glow,
                       ),
                       child: Material(
                         color: Colors.transparent,
@@ -253,7 +253,7 @@ class _PremiumHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZenyaCard(
+    return YezorCard(
       padding: const EdgeInsets.fromLTRB(22, 28, 22, 26),
       child: Column(
         children: [
@@ -261,9 +261,9 @@ class _PremiumHero extends StatelessWidget {
             width: 96,
             height: 96,
             decoration: BoxDecoration(
-              gradient: ZenyaColors.primaryGradient,
+              gradient: YezorColors.primaryGradient,
               shape: BoxShape.circle,
-              boxShadow: ZenyaShadows.glow,
+              boxShadow: YezorShadows.glow,
             ),
             child: const Icon(
               Icons.workspace_premium_rounded,
@@ -273,15 +273,15 @@ class _PremiumHero extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           const Text(
-            'Zenya Premium',
+            'Yezor Premium',
             textAlign: TextAlign.center,
-            style: ZenyaText.pageTitle,
+            style: YezorText.pageTitle,
           ),
           const SizedBox(height: 10),
           const Text(
-            'Unlock more connections, more control and the complete Zenya experience.',
+            'Unlock more connections, more control and the complete Yezor experience.',
             textAlign: TextAlign.center,
-            style: ZenyaText.muted,
+            style: YezorText.muted,
           ),
         ],
       ),
@@ -303,7 +303,7 @@ class _BenefitsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ZenyaCard(
+    return YezorCard(
       padding: const EdgeInsets.all(18),
       child: Column(
         children: benefits.map((benefit) {
@@ -315,12 +315,12 @@ class _BenefitsCard extends StatelessWidget {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: ZenyaColors.primary.withValues(alpha: 0.12),
+                    color: YezorColors.primary.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.check_rounded,
-                    color: ZenyaColors.primary,
+                    color: YezorColors.primary,
                     size: 18,
                   ),
                 ),
@@ -329,7 +329,7 @@ class _BenefitsCard extends StatelessWidget {
                   child: Text(
                     benefit,
                     style: const TextStyle(
-                      color: ZenyaColors.text,
+                      color: YezorColors.text,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
@@ -362,8 +362,8 @@ class _PlanCard extends StatelessWidget {
       children: [
         Material(
           color: selected
-              ? ZenyaColors.primary.withValues(alpha: 0.08)
-              : ZenyaColors.surface,
+              ? YezorColors.primary.withValues(alpha: 0.08)
+              : YezorColors.surface,
           borderRadius: BorderRadius.circular(22),
           child: InkWell(
             onTap: onTap,
@@ -374,10 +374,10 @@ class _PlanCard extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: selected ? ZenyaColors.primary : ZenyaColors.border,
+                  color: selected ? YezorColors.primary : YezorColors.border,
                   width: selected ? 2 : 1,
                 ),
-                boxShadow: selected ? ZenyaShadows.glow : ZenyaShadows.card,
+                boxShadow: selected ? YezorShadows.glow : YezorShadows.card,
               ),
               child: Row(
                 children: [
@@ -388,12 +388,12 @@ class _PlanCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: selected
-                          ? ZenyaColors.primary
+                          ? YezorColors.primary
                           : Colors.transparent,
                       border: Border.all(
                         color: selected
-                            ? ZenyaColors.primary
-                            : ZenyaColors.border,
+                            ? YezorColors.primary
+                            : YezorColors.border,
                         width: 2,
                       ),
                     ),
@@ -410,9 +410,9 @@ class _PlanCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(plan.title, style: ZenyaText.cardTitle),
+                        Text(plan.title, style: YezorText.cardTitle),
                         const SizedBox(height: 4),
-                        Text(plan.subtitle, style: ZenyaText.muted),
+                        Text(plan.subtitle, style: YezorText.muted),
                       ],
                     ),
                   ),
@@ -422,7 +422,7 @@ class _PlanCard extends StatelessWidget {
                       Text(
                         plan.price,
                         style: const TextStyle(
-                          color: ZenyaColors.text,
+                          color: YezorColors.text,
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
                         ),
@@ -431,7 +431,7 @@ class _PlanCard extends StatelessWidget {
                       Text(
                         plan.weeklyPrice,
                         style: const TextStyle(
-                          color: ZenyaColors.textMuted,
+                          color: YezorColors.textMuted,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -450,7 +450,7 @@ class _PlanCard extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                gradient: ZenyaColors.primaryGradient,
+                gradient: YezorColors.primaryGradient,
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(

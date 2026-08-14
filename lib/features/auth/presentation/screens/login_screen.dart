@@ -1,8 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../app/zenya_router.dart';
-import '../../../../core/theme/zenya_theme.dart';
+import '../../../../app/yezor_router.dart';
+import '../../../../core/theme/yezor_theme.dart';
 import '../../data/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -44,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       Navigator.of(
         context,
-      ).pushNamedAndRemoveUntil(ZenyaRoutes.root, (_) => false);
+      ).pushNamedAndRemoveUntil(YezorRoutes.root, (_) => false);
     } on FirebaseAuthException catch (error) {
       _showError(error.message ?? 'Login failed. Please try again.');
     } catch (_) {
@@ -59,30 +59,30 @@ class _LoginScreenState extends State<LoginScreen> {
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: ZenyaColors.text,
+        backgroundColor: YezorColors.text,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ZenyaRadius.md),
+          borderRadius: BorderRadius.circular(YezorRadius.md),
         ),
       ),
     );
   }
 
   void _goToRegister() {
-    Navigator.of(context).pushNamed(ZenyaRoutes.register);
+    Navigator.of(context).pushNamed(YezorRoutes.register);
   }
 
   void _goToForgotPassword() {
-    Navigator.of(context).pushNamed(ZenyaRoutes.forgotPassword);
+    Navigator.of(context).pushNamed(YezorRoutes.forgotPassword);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: Container(
         width: double.infinity,
         decoration: const BoxDecoration(
-          gradient: ZenyaColors.backgroundGradient,
+          gradient: YezorColors.backgroundGradient,
         ),
         child: SafeArea(
           child: Center(
@@ -134,9 +134,9 @@ class _LoginHero extends StatelessWidget {
           width: 74,
           height: 74,
           decoration: BoxDecoration(
-            gradient: ZenyaColors.primaryGradient,
+            gradient: YezorColors.primaryGradient,
             borderRadius: BorderRadius.circular(25),
-            boxShadow: ZenyaShadows.glow,
+            boxShadow: YezorShadows.glow,
           ),
           child: const Icon(
             Icons.favorite_rounded,
@@ -148,7 +148,7 @@ class _LoginHero extends StatelessWidget {
         const Text(
           'Welcome back',
           style: TextStyle(
-            color: ZenyaColors.text,
+            color: YezorColors.text,
             fontSize: 39,
             height: 0.98,
             fontWeight: FontWeight.w900,
@@ -158,10 +158,10 @@ class _LoginHero extends StatelessWidget {
         const SizedBox(height: 5),
         ShaderMask(
           shaderCallback: (bounds) {
-            return ZenyaColors.primaryGradient.createShader(bounds);
+            return YezorColors.primaryGradient.createShader(bounds);
           },
           child: const Text(
-            'to Zenya',
+            'to Yezor',
             style: TextStyle(
               color: Colors.white,
               fontSize: 39,
@@ -175,7 +175,7 @@ class _LoginHero extends StatelessWidget {
         const Text(
           'Dating. Desire. Community.',
           style: TextStyle(
-            color: ZenyaColors.textMuted,
+            color: YezorColors.textMuted,
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -209,10 +209,10 @@ class _LoginCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
-        color: ZenyaColors.surface,
+        color: YezorColors.surface,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: ZenyaColors.border),
-        boxShadow: ZenyaShadows.card,
+        border: Border.all(color: YezorColors.border),
+        boxShadow: YezorShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,7 +220,7 @@ class _LoginCard extends StatelessWidget {
           const Text(
             'Sign in',
             style: TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontSize: 22,
               fontWeight: FontWeight.w900,
               letterSpacing: -0.4,
@@ -230,7 +230,7 @@ class _LoginCard extends StatelessWidget {
           const Text(
             'Continue your matches, chats and community.',
             style: TextStyle(
-              color: ZenyaColors.textMuted,
+              color: YezorColors.textMuted,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
@@ -241,7 +241,7 @@ class _LoginCard extends StatelessWidget {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             style: const TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontWeight: FontWeight.w700,
             ),
             decoration: const InputDecoration(
@@ -263,7 +263,7 @@ class _LoginCard extends StatelessWidget {
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => onLogin(),
             style: const TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontWeight: FontWeight.w700,
             ),
             decoration: InputDecoration(
@@ -305,8 +305,8 @@ class _LoginCard extends StatelessWidget {
             child: FilledButton(
               onPressed: loading ? null : onLogin,
               style: FilledButton.styleFrom(
-                backgroundColor: ZenyaColors.primary,
-                disabledBackgroundColor: ZenyaColors.primary.withValues(
+                backgroundColor: YezorColors.primary,
+                disabledBackgroundColor: YezorColors.primary.withValues(
                   alpha: 0.35,
                 ),
                 shape: RoundedRectangleBorder(
@@ -357,7 +357,7 @@ class _CreateAccountButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: ZenyaColors.surface,
+      color: YezorColors.surface,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onTap,
@@ -366,15 +366,15 @@ class _CreateAccountButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: ZenyaColors.border),
+            border: Border.all(color: YezorColors.border),
           ),
           child: const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                'New to Zenya?',
+                'New to Yezor?',
                 style: TextStyle(
-                  color: ZenyaColors.textMuted,
+                  color: YezorColors.textMuted,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -382,7 +382,7 @@ class _CreateAccountButton extends StatelessWidget {
               Text(
                 'Create account',
                 style: TextStyle(
-                  color: ZenyaColors.primary,
+                  color: YezorColors.primary,
                   fontWeight: FontWeight.w900,
                 ),
               ),

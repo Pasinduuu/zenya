@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/theme/zenya_theme.dart';
+import '../../../core/theme/yezor_theme.dart';
 import '../../chats/presentation/chat_room_screen.dart';
 import '../../profile/presentation/public_profile_screen.dart';
 import '../services/discover_service.dart';
@@ -485,9 +485,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     try {
       await _discoverService.rewindLastAction();
 
-      debugPrint('ZENYA REWIND: removed remote action: $previousAction');
+      debugPrint('YEZOR REWIND: removed remote action: $previousAction');
     } catch (error, stackTrace) {
-      debugPrint('ZENYA REMOTE REWIND ERROR: $error');
+      debugPrint('YEZOR REMOTE REWIND ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
@@ -580,7 +580,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
       unawaited(_recordProfileView());
     } catch (error, stackTrace) {
-      debugPrint('ZENYA REWIND ERROR: $error');
+      debugPrint('YEZOR REWIND ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
 
       if (mounted) {
@@ -611,17 +611,17 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: ZenyaColors.surface,
+          backgroundColor: YezorColors.surface,
           title: const Text(
             "It's a match! 🎉",
             style: TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontWeight: FontWeight.w900,
             ),
           ),
           content: Text(
             'You and $name can now start chatting.',
-            style: const TextStyle(color: ZenyaColors.textMuted),
+            style: const TextStyle(color: YezorColors.textMuted),
           ),
           actions: [
             TextButton(
@@ -767,7 +767,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           margin: const EdgeInsets.fromLTRB(18, 0, 18, 104),
           elevation: 8,
           duration: const Duration(milliseconds: 1800),
-          backgroundColor: isError ? const Color(0xFF2B1823) : ZenyaColors.text,
+          backgroundColor: isError ? const Color(0xFF2B1823) : YezorColors.text,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
@@ -804,7 +804,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final screenSize = MediaQuery.sizeOf(context);
 
     return Scaffold(
-      backgroundColor: ZenyaColors.background,
+      backgroundColor: YezorColors.background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -815,7 +815,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               child: _loading
                   ? const Center(
                       child: CircularProgressIndicator(
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                       ),
                     )
                   : profile == null
@@ -1058,17 +1058,17 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Discover', style: ZenyaText.pageTitle),
+                Text('Discover', style: YezorText.pageTitle),
                 SizedBox(height: 3),
                 Text(
                   'Find someone who matches your energy.',
-                  style: ZenyaText.muted,
+                  style: YezorText.muted,
                 ),
               ],
             ),
           ),
           Material(
-            color: ZenyaColors.surface,
+            color: YezorColors.surface,
             borderRadius: BorderRadius.circular(18),
             child: InkWell(
               onTap: onFilter,
@@ -1078,11 +1078,11 @@ class _Header extends StatelessWidget {
                 height: 48,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: ZenyaColors.border),
+                  border: Border.all(color: YezorColors.border),
                 ),
                 child: const Icon(
                   Icons.tune_rounded,
-                  color: ZenyaColors.primary,
+                  color: YezorColors.primary,
                   size: 23,
                 ),
               ),
@@ -1121,10 +1121,10 @@ class _CategoryTabs extends StatelessWidget {
                 width: 92,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
                 decoration: BoxDecoration(
-                  color: ZenyaColors.surface,
+                  color: YezorColors.surface,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: ZenyaColors.border),
-                  boxShadow: ZenyaShadows.soft,
+                  border: Border.all(color: YezorColors.border),
+                  boxShadow: YezorShadows.soft,
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1133,12 +1133,12 @@ class _CategoryTabs extends StatelessWidget {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: ZenyaColors.primary.withValues(alpha: 0.09),
+                        color: YezorColors.primary.withValues(alpha: 0.09),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         item['icon'] as IconData,
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                         size: 19,
                       ),
                     ),
@@ -1149,7 +1149,7 @@ class _CategoryTabs extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: ZenyaColors.text,
+                        color: YezorColors.text,
                         fontSize: 9,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.1,
@@ -1219,11 +1219,11 @@ class _ProfileCard extends StatelessWidget {
                   height: double.infinity,
                   errorBuilder: (_, __, ___) {
                     return Container(
-                      color: ZenyaColors.surface,
+                      color: YezorColors.surface,
                       alignment: Alignment.center,
                       child: const Icon(
                         Icons.person_rounded,
-                        color: ZenyaColors.primary,
+                        color: YezorColors.primary,
                         size: 86,
                       ),
                     );
@@ -1232,12 +1232,12 @@ class _ProfileCard extends StatelessWidget {
               )
             else
               Container(
-                color: ZenyaColors.surface,
+                color: YezorColors.surface,
                 alignment: Alignment.center,
                 child: Text(
                   name.isEmpty ? 'Z' : name[0].toUpperCase(),
                   style: const TextStyle(
-                    color: ZenyaColors.primary,
+                    color: YezorColors.primary,
                     fontSize: 86,
                     fontWeight: FontWeight.w900,
                   ),
@@ -1344,7 +1344,7 @@ class _ProfileCard extends StatelessWidget {
                     colors: [
                       Colors.transparent,
                       Colors.transparent,
-                      ZenyaColors.overlayStrong,
+                      YezorColors.overlayStrong,
                     ],
                   ),
                 ),
@@ -1384,7 +1384,7 @@ class _ProfileCard extends StatelessWidget {
                             width: 22,
                             height: 22,
                             decoration: const BoxDecoration(
-                              color: ZenyaColors.verified,
+                              color: YezorColors.verified,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -1443,7 +1443,7 @@ class _SwipeOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = like ? ZenyaColors.success : ZenyaColors.danger;
+    final accent = like ? YezorColors.success : YezorColors.danger;
     final alignment = like ? Alignment.topLeft : Alignment.topRight;
 
     return Positioned.fill(
@@ -1555,13 +1555,13 @@ class _ActionButtonState extends State<_ActionButton> {
           width: widget.featured ? 70 : 62,
           height: widget.featured ? 70 : 62,
           decoration: BoxDecoration(
-            gradient: widget.featured ? ZenyaColors.primaryGradient : null,
-            color: widget.featured ? null : ZenyaColors.surface,
+            gradient: widget.featured ? YezorColors.primaryGradient : null,
+            color: widget.featured ? null : YezorColors.surface,
             shape: BoxShape.circle,
             border: widget.featured
                 ? null
-                : Border.all(color: ZenyaColors.border),
-            boxShadow: widget.featured ? ZenyaShadows.glow : ZenyaShadows.card,
+                : Border.all(color: YezorColors.border),
+            boxShadow: widget.featured ? YezorShadows.glow : YezorShadows.card,
           ),
           child: widget.loading
               ? const Center(
@@ -1581,7 +1581,7 @@ class _ActionButtonState extends State<_ActionButton> {
                       widget.icon,
                       color: widget.featured
                           ? Colors.white
-                          : ZenyaColors.primary,
+                          : YezorColors.primary,
                       size: widget.featured ? 27 : 24,
                     ),
                     const SizedBox(height: 2),
@@ -1590,7 +1590,7 @@ class _ActionButtonState extends State<_ActionButton> {
                       style: TextStyle(
                         color: widget.featured
                             ? Colors.white
-                            : ZenyaColors.text,
+                            : YezorColors.text,
                         fontSize: widget.featured ? 8.5 : 8.8,
                         fontWeight: FontWeight.w900,
                       ),
@@ -1619,7 +1619,7 @@ class _EmptyDiscover extends StatelessWidget {
           const Text(
             'No more profiles',
             style: TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontSize: 26,
               fontWeight: FontWeight.w900,
             ),
@@ -1628,7 +1628,7 @@ class _EmptyDiscover extends StatelessWidget {
           const Text(
             'Try changing your filters or reload.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: ZenyaColors.textMuted),
+            style: TextStyle(color: YezorColors.textMuted),
           ),
           const SizedBox(height: 20),
           FilledButton(onPressed: onReset, child: const Text('Reset Filters')),
@@ -1677,9 +1677,9 @@ class _FilterSheet extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(22),
       decoration: const BoxDecoration(
-        color: ZenyaColors.background,
+        color: YezorColors.background,
         borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
-        border: Border(top: BorderSide(color: ZenyaColors.border)),
+        border: Border(top: BorderSide(color: YezorColors.border)),
       ),
       child: SafeArea(
         child: ListView(
@@ -1690,7 +1690,7 @@ class _FilterSheet extends StatelessWidget {
                   child: Text(
                     'Filters',
                     style: TextStyle(
-                      color: ZenyaColors.text,
+                      color: YezorColors.text,
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
                     ),
@@ -1729,7 +1729,7 @@ class _FilterSheet extends StatelessWidget {
             const Text(
               'City',
               style: TextStyle(
-                color: ZenyaColors.text,
+                color: YezorColors.text,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -1786,7 +1786,7 @@ class _FilterSection extends StatelessWidget {
           Text(
             title,
             style: const TextStyle(
-              color: ZenyaColors.text,
+              color: YezorColors.text,
               fontSize: 17,
               fontWeight: FontWeight.w900,
             ),
@@ -1807,17 +1807,17 @@ class _FilterSection extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: active
-                        ? ZenyaColors.primary.withValues(alpha: 0.18)
-                        : ZenyaColors.surface,
+                        ? YezorColors.primary.withValues(alpha: 0.18)
+                        : YezorColors.surface,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: active ? ZenyaColors.primary : ZenyaColors.border,
+                      color: active ? YezorColors.primary : YezorColors.border,
                     ),
                   ),
                   child: Text(
                     option,
                     style: TextStyle(
-                      color: active ? ZenyaColors.text : ZenyaColors.textMuted,
+                      color: active ? YezorColors.text : YezorColors.textMuted,
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
